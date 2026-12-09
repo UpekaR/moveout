@@ -1,0 +1,28 @@
+#pragma once
+
+#include <string>
+#include <vector>
+
+#include "moveout/analysis_result.hpp"
+#include "moveout/identifier.hpp"
+
+namespace moveout {
+
+// Rule-based, one-sentence advice per account and one overall next action.
+// Never states that the identifier is safe to abandon.
+class RecommendationEngine {
+public:
+    RecommendationEngine(const Identifier& identifier, std::string scenario);
+
+    std::string forAccount(const Account& account, const RiskResult& risk) const;
+    // Expects accounts in priority order.
+    std::string nextAction(const std::vector<AssessedAccount>& accounts) const;
+
+private:
+    std::string scenarioDeadlinePhrase() const;
+
+    const Identifier& identifier_;
+    std::string scenario_;
+};
+
+}  // namespace moveout

@@ -1,0 +1,36 @@
+#pragma once
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "moveout/account.hpp"
+#include "moveout/evidence.hpp"
+#include "moveout/request.hpp"
+#include "moveout/service_catalog.hpp"
+
+namespace moveout {
+
+struct DiscoveryResult {
+    std::vector<std::unique_ptr<Account>> accounts;  // in order of first appearance
+    int ignoredPersonal = 0;                         // free-mail senders that match no service
+    int ignoredUnmatched = 0;                        // unknown senders without an account signal
+};
+
+// Turns sanitized evidence into deduplicated potential accounts (CLAUDE.md section 10).
+class Discovery {
+public:
+    explicit Discovery(const ServiceCatalog& catalog);
+
+    DiscoveryResult discover(const std::vector<RawEvidence>& evidence) const;
+
+    // Signal of one message: has_code or code/reset/password -> CodeOrReset, and so on.
+    static Signal classify(const std::string& text, bool hasCode);
+    // Unknown email senders count only with one of these words in the subject.
+    static bool hasAccountSignal(const std::string& text);
+
+private:
+    const ServiceCatalog& catalog_;
+};
+
+}  // namespace moveout

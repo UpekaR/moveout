@@ -1,0 +1,23 @@
+{
+  "schema_version": 2,
+  "today": "2026-12-10",
+  "identifier": { "type": "email", "provider": "gmail" },
+  "scenario": "graduation",
+  "deadline": "2027-01-31",
+  "breach_check": "checked",
+  "verification": "simulated",
+  "synthetic": true,
+  "evidence": [
+    { "source": "email", "sender": "Revolut <no-reply@revolut.com>", "text": "Your verification code", "date": "2026-12-03", "has_code": true },
+    { "source": "email", "sender": "PayPal <service@paypal.com>", "text": "Receipt for your payment", "date": "2026-10-02", "has_code": false },
+    { "source": "email", "sender": "Spotify <no-reply@spotify.com>", "text": "Welcome to Spotify", "date": "2024-12-10", "has_code": false },
+    { "source": "email", "sender": "Spotify <news@spotify.com>", "text": "Your weekly digest", "date": null, "has_code": false },
+    { "source": "email", "sender": "Anna Example <anna.example@gmail.com>", "text": "Your Apple receipt", "date": "2026-11-20", "has_code": false },
+    { "source": "email", "sender": "Nova Shop <no-reply@mail.novashop.example.org>", "text": "Confirm your account", "date": "2026-09-14", "has_code": false },
+    { "source": "sms", "sender": "NovaPay", "text": "Your login code is ••••••", "date": "2026-12-07", "has_code": true },
+    { "source": "breach", "service_hint": "LinkedIn", "date": "2016-05-05", "classes": ["Email addresses", "Passwords"] }
+  ],
+  "user_states": {
+    "spotify": { "status": "migrated", "confirmed_active": true, "confirmed_dependency": false }
+  }
+}

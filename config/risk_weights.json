@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "note": "Heuristic prototype, not a validated risk model. All values are integer hundredths (0-100); weights are integers that must sum to 100. score = (sum of weight x value + 50) / 100. See CLAUDE.md sections 2a and 9.",
+  "weights": {
+    "recovery_dependency": 30,
+    "sensitivity": 25,
+    "financial_impact": 20,
+    "breach_exposure": 10,
+    "recency": 10,
+    "uncertainty": 5
+  },
+  "levels": { "critical": 70, "high": 50, "medium": 30 },
+  "sensitivity": {
+    "email_cloud": 100, "bank": 100, "identity": 100, "payments": 90,
+    "messaging": 70, "developer": 70, "social": 60,
+    "shopping": 40, "travel": 40, "games_media": 40, "unknown": 50
+  },
+  "financial_impact": {
+    "email_cloud": 20, "bank": 100, "identity": 20, "payments": 100,
+    "messaging": 20, "developer": 20, "social": 20,
+    "shopping": 50, "travel": 40, "games_media": 20, "unknown": 50
+  },
+  "recovery_dependency": {
+    "confirmed": 100, "code_or_reset": 90, "newsletter_only": 20, "user_denied": 0, "unknown": 50
+  },
+  "breach_exposure": {
+    "with_passwords": 100, "without_passwords": 60, "checked_none": 0, "not_checked": 30
+  },
+  "recency": { "within_90_days": 100, "within_365_days": 60, "older": 30, "undated": 50 },
+  "uncertainty": { "uncertain": 100, "certain": 0 }
+}
