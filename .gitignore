@@ -1,0 +1,74 @@
+# ---- Secrets and credentials -------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+token*.json
+client_secret*.json
+secrets/
+
+# ---- Personal data: mailbox exports, SMS backups, reports ----------------
+# Real exports must never be committed. Synthetic demo data lives in demo/ and is allowed below.
+*.mbox
+*.mbx
+*.eml
+*.msg
+*.pst
+*.ost
+*.emlx
+sms-*.xml
+sms_*.xml
+calls-*.xml
+*backup*.xml
+Takeout/
+takeout*/
+exports/
+personal/
+private/
+reports/
+moveout-report*
+*.report.md
+!demo/
+!demo/**
+
+# ---- Build output ---------------------------------------------------------
+build/
+engine/build/
+cmake-build-*/
+*.exe
+*.obj
+*.o
+*.a
+*.lib
+*.dll
+*.so
+*.dylib
+*.pdb
+*.ilk
+CMakeCache.txt
+CMakeFiles/
+
+# ---- Python ---------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# ---- Logs and editors -----------------------------------------------------
+*.log
+logs/
+.vscode/
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
