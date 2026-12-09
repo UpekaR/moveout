@@ -12,9 +12,12 @@ class ServiceCatalog {
 public:
     explicit ServiceCatalog(const std::string& servicesJsonPath);  // throws ConfigError
 
-    // Overload 1 (email or SMS sender only): sender domain first, then display-name keywords.
+    // Overload 1 (email or SMS sender only). Order of trust: sender domain, then the whole display
+    // name / SMS sender ID equal to an exact name, then distinctive keywords. Display names on
+    // free-mail domains are never trusted (anyone can call a gmail.com account "Revolut").
     const Service* match(const std::string& sender) const;
-    // Overload 2 (SMS): the sender as above, then whole-word keywords in the message body.
+    // Overload 2 (SMS): the sender as above, then distinctive keywords in the message body
+    // (exact names are never searched in message text).
     const Service* match(const std::string& sender, const std::string& text) const;
 
     // "mail.revolut.com" -> Revolut (exact domain or any subdomain of a catalog domain).
@@ -30,6 +33,7 @@ public:
 
 private:
     const Service* matchKeywords(const std::string& lowerText) const;
+    const Service* matchExactName(const std::string& displayName) const;
 
     std::vector<Service> services_;
     std::vector<std::string> personalDomains_;

@@ -114,3 +114,29 @@ TEST_CASE(discovery_signal_classification) {
     CHECK(Discovery::hasAccountSignal("Sign in from a new device"));
     CHECK(!Discovery::hasAccountSignal("Big weekend"));
 }
+
+// Regression: an unknown sender whose display name contains an ambiguous service name becomes an
+// unknown account (with an account signal) or is ignored, but never the catalog service.
+TEST_CASE(discovery_ambiguous_names_do_not_become_catalog_accounts) {
+    auto r = run({email("Wise Owl Books <orders@wiseowl.example>", "Your order"),
+                  email("Lightning Bolt Gym <hello@boltgym.example>", "Weekly offer"),
+                  sms("INFO", "Send a signal when you arrive", false)});
+    CHECK(r.accounts.empty());
+    CHECK_EQ(r.ignoredUnmatched, 3);
+
+    r = run({email("Wise Owl Books <orders@wiseowl.example>", "Confirm your account")});
+    CHECK_EQ(r.accounts.size(), static_cast<std::size_t>(1));
+    if (!r.accounts.empty()) {
+        CHECK_EQ(r.accounts[0]->id(), std::string("u:wiseowl.example"));
+        CHECK(!r.accounts[0]->inCatalog());
+    }
+
+    // A service name on a free-mail account is a person (or a phishing attempt), never the service.
+    r = run({email("Revolut Support <helpdesk.revolut@gmail.com>", "Reset your password")});
+    CHECK(r.accounts.empty());
+    CHECK_EQ(r.ignoredPersonal, 1);
+
+    // Genuine senders still produce the catalog account.
+    r = run({email("Wise <noreply@wise.com>", "Your verification code", true), sms("Bolt", "Your code", true)});
+    CHECK_EQ(r.accounts.size(), static_cast<std::size_t>(2));
+}

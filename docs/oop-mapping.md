@@ -43,7 +43,7 @@ re-checked at the end of Phase 5.
 
 ## 7. Overloading
 
-- `include/moveout/service_catalog.hpp:16 — ServiceCatalog::match(const std::string&)` and `:18 — match(const std::string&, const std::string&)` — sender only (email) vs sender plus SMS body.
+- `include/moveout/service_catalog.hpp:18 — ServiceCatalog::match(const std::string&)` and `:21 — match(const std::string&, const std::string&)` — sender only (email) vs sender plus SMS body.
 - `include/moveout/migration_planner.hpp:20 — MigrationPlanner::daysRemaining(const Date&, const Date&)` and `:22 — daysRemaining(const std::string&, const std::string&)` — same operation for objects and ISO strings.
 - `include/moveout/date.hpp:22 — Date::operator<` (with `==, !=, <=, >, >=`) — operator overloading; implemented at `src/date.cpp:87`.
 

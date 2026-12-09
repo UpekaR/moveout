@@ -40,7 +40,8 @@ TEST_CASE(catalog_match_overload_sender_and_text) {
     CHECK_EQ(idOf(c.match("Revolut", "card payment")), std::string("revolut"));
     // Overload 1 never looks at the text; overload 2 does.
     CHECK(c.match("INFO") == nullptr);
-    CHECK(c.match("INFO", "Telegram code") != nullptr);
+    CHECK(c.match("INFO", "WhatsApp code") != nullptr);  // distinctive keyword in the body
+    CHECK(c.match("INFO", "Telegram code") == nullptr);  // ambiguous name: never matched in message text
 }
 
 TEST_CASE(catalog_domain_beats_keyword) {
@@ -88,4 +89,53 @@ TEST_CASE(catalog_missing_or_broken_file_throws_config_error) {
     CHECK_THROWS(ServiceCatalog(dir.file("dup.json")), ConfigError);
     th::writeFile(dir.file("noname.json"), R"({"services": [{"id":"a","category":"bank","how":"x","domains":["a.com"]}]})");
     CHECK_THROWS(ServiceCatalog(dir.file("noname.json")), ConfigError);
+}
+
+// Regression tests: ambiguous names must not create false accounts (approved 10 Dec 2026).
+TEST_CASE(catalog_ambiguous_names_no_false_positives) {
+    const ServiceCatalog& c = th::catalog();
+    const char* senders[] = {
+        "Weekly Signal Digest <news@newsletter.example>",  // "signal" inside a longer name
+        "Wise Owl Books <orders@wiseowl.example>",
+        "Lightning Bolt Gym <hello@boltgym.example>",
+        "SEB Consulting <info@sebconsulting.example>",
+        "Sebastian Ozols <info@studio.example>",
+        "Market Outlook <news@finance.example>",
+        "Steam Cleaning Co <info@cleaning.example>",
+        "Booking Office <tickets@theatre.example>",
+        "Discord Band Fan Club <fans@music.example>",
+        "Apple Orchard Farm <shop@orchard.example>",
+        "Uber Cool Gadgets <deals@gadgets.example>",
+        "DPD Fan <fan@club.example>",
+        "Revolut Support <helpdesk.revolut@gmail.com>",  // service name on a free-mail account
+        "Signal <signal.fan@gmail.com>",                  // exact name, but a person's mailbox
+        "PayPal Service <paypal@outlook.com>"};
+    for (const char* s : senders) {
+        const Service* svc = c.match(s);
+        if (svc != nullptr) std::cout << "    unexpected match: " << svc->id << "\n";
+        CHECK(svc == nullptr);
+    }
+    // Ambiguous words in SMS text never match (overload 2).
+    CHECK(c.match("INFO", "Send a signal when you arrive") == nullptr);
+    CHECK(c.match("INFO", "A wise choice for your weekend") == nullptr);
+    CHECK(c.match("INFO", "Bolt the door, storm tonight") == nullptr);
+    CHECK(c.match("INFO", "Booking confirmed at our salon") == nullptr);
+}
+
+TEST_CASE(catalog_reliable_identities_still_match) {
+    const ServiceCatalog& c = th::catalog();
+    CHECK_EQ(idOf(c.match("Signal <no-reply@signal.org>")), std::string("signal"));        // domain
+    CHECK_EQ(idOf(c.match("Weekly news <news@wise.com>")), std::string("wise"));           // domain beats name
+    CHECK_EQ(idOf(c.match("Bolt Food <receipts@bolt.eu>")), std::string("bolt"));
+    CHECK_EQ(idOf(c.match("Uber Receipts <noreply@uber.com>")), std::string("uber"));
+    CHECK_EQ(idOf(c.match("SEB")), std::string("seb"));        // SMS sender IDs equal to the name
+    CHECK_EQ(idOf(c.match("Bolt")), std::string("bolt"));
+    CHECK_EQ(idOf(c.match("WISE")), std::string("wise"));
+    CHECK_EQ(idOf(c.match("  Signal ")), std::string("signal"));
+    CHECK_EQ(idOf(c.match("SEB Banka <info@mailer.example>")), std::string("seb"));  // exact display name
+    CHECK_EQ(idOf(c.match("Steam Support <noreply@mailer.example>")), std::string("steam"));
+    CHECK_EQ(idOf(c.match("Uber", "Your Uber code")), std::string("uber"));
+    CHECK_EQ(idOf(c.match("INFO", "Your Revolut code")), std::string("revolut"));    // distinctive body keyword
+    CHECK_EQ(idOf(c.match("TransferWise Team <x@mailer.example>")), std::string("wise"));
+    CHECK_EQ(idOf(c.byHint("Bolt")), std::string("bolt"));
 }

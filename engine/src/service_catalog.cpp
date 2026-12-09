@@ -21,6 +21,23 @@ std::string requireString(const json& obj, const char* key, const std::string& w
     return obj[key].get<std::string>();
 }
 
+// "  Bolt   Food " -> "bolt food": lower case, single spaces, trimmed.
+std::string normaliseName(const std::string& s) {
+    std::string out;
+    bool space = false;
+    for (char c : text::toLower(text::trim(s))) {
+        const bool ws = c == ' ' || c == '\t' || c == '\r' || c == '\n';
+        if (ws) {
+            space = true;
+            continue;
+        }
+        if (space && !out.empty()) out += ' ';
+        space = false;
+        out += c;
+    }
+    return out;
+}
+
 std::vector<std::string> stringList(const json& obj, const char* key, const std::string& where) {
     std::vector<std::string> out;
     if (!obj.contains(key)) return out;
@@ -68,8 +85,10 @@ ServiceCatalog::ServiceCatalog(const std::string& servicesJsonPath) {
         }
         svc.domains = stringList(s, "domains", where);
         svc.keywords = stringList(s, "keywords", where);
-        if (svc.domains.empty() && svc.keywords.empty()) {
-            throw ConfigError("services.json: " + where + " needs at least one domain or keyword");
+        svc.exactNames = stringList(s, "exact_names", where);
+        for (auto& n : svc.exactNames) n = normaliseName(n);
+        if (svc.domains.empty() && svc.keywords.empty() && svc.exactNames.empty()) {
+            throw ConfigError("services.json: " + where + " needs at least one domain, keyword or exact name");
         }
         services_.push_back(std::move(svc));
     }
@@ -98,11 +117,24 @@ const Service* ServiceCatalog::matchKeywords(const std::string& lowerText) const
     return nullptr;
 }
 
+const Service* ServiceCatalog::matchExactName(const std::string& displayName) const {
+    const std::string name = normaliseName(displayName);
+    if (name.empty()) return nullptr;
+    for (const auto& svc : services_) {
+        for (const auto& n : svc.exactNames) {
+            if (name == n) return &svc;
+        }
+    }
+    return nullptr;
+}
+
 const Service* ServiceCatalog::match(const std::string& sender) const {
     const text::SenderParts parts = text::parseSender(sender);
     if (!parts.domain.empty()) {
-        if (const Service* svc = byDomain(parts.domain)) return svc;  // domain beats keyword
+        if (const Service* svc = byDomain(parts.domain)) return svc;  // a known domain is the most reliable
+        if (isPersonalDomain(parts.domain)) return nullptr;          // a person's mailbox: ignore its display name
     }
+    if (const Service* svc = matchExactName(parts.displayName)) return svc;
     return matchKeywords(text::toLower(parts.displayName));
 }
 
@@ -121,6 +153,9 @@ const Service* ServiceCatalog::byHint(const std::string& hintIn) const {
         if (hint == text::toLower(svc.id) || hint == text::toLower(svc.name)) return &svc;
         for (const auto& k : svc.keywords) {
             if (hint == k) return &svc;
+        }
+        for (const auto& n : svc.exactNames) {
+            if (normaliseName(hint) == n) return &svc;
         }
     }
     return nullptr;

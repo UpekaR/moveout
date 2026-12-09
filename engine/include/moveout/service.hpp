@@ -11,7 +11,10 @@ struct Service {
     std::string name;
     std::string category;               // key into the sensitivity / financial_impact tables
     std::vector<std::string> domains;   // lower case, e.g. "revolut.com"
-    std::vector<std::string> keywords;  // lower case display-name keywords, matched as whole words
+    std::vector<std::string> keywords;  // distinctive words, matched as whole words in display name / SMS body
+    // Ambiguous names ("signal", "wise", "bolt", "seb"): they match only when the whole display name
+    // or SMS sender ID equals one of them, never inside longer names or message text.
+    std::vector<std::string> exactNames;
     std::string how;                    // where to change the identifier (same text as v0.1)
     std::string url;
 };
