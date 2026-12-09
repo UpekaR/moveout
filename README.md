@@ -29,7 +29,7 @@ python -m venv .venv
 # Windows:      .venv\Scripts\activate
 # macOS/Linux:  source .venv/bin/activate
 pip install -r requirements.txt
-uvicorn server:app --reload
+uvicorn backend.server:app --reload
 ```
 
 Open **http://localhost:8000**.

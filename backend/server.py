@@ -11,7 +11,7 @@ The scan endpoints always use the email stored in the session, never one sent by
 so a person can only ever scan an address they proved they own.
 Nothing is written to disk: codes, sessions and rate limits live in memory.
 
-Run:  uvicorn server:app --reload    then open http://localhost:8000
+Run:  uvicorn backend.server:app --reload    then open http://localhost:8000
 """
 import email
 import hashlib
@@ -35,7 +35,7 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-BASE = Path(__file__).resolve().parent
+BASE = Path(__file__).resolve().parent.parent  # project root (server lives in backend/)
 
 
 def load_env(path: Path) -> None:
