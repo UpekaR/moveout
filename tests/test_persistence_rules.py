@@ -26,7 +26,7 @@ def test_only_salt_and_states_are_written():
 
 def test_namespaces_and_salted_type_specific_hash():
     assert "'moveout:v2:' + hex(await sha256(salt() + '|' + type + '|' +" in JS
-    assert "const DEMO_KEY = 'moveout:demo:" in JS
+    assert "'moveout:demo:' + (dataset === 'phone' ? 'phone' : 'email')" in JS  # moveout:demo:<dataset>
     assert "moveout:v2:salt" in JS
 
 

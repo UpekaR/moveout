@@ -218,7 +218,7 @@ def test_build_engine_request_only_allowed_keys_and_no_identifier():
     ev.append({**ev[0], "extra": "dropped"})
     req = _request(ev, [s.sanitize_breach(b) for b in [{"Domain": "canva.com", "DataClasses": []}]],
                    states={"revolut": {"status": "migrated", "note": "x"}, "bad": {"status": "nope"}})
-    assert set(req) == s.ALLOWED_TOP
+    assert set(req) == s.ALLOWED_TOP - {"source", "reports"}  # Phase 4 keys appear only when asked for
     assert set(req["identifier"]) == {"type", "provider"}
     for item in req["evidence"]:
         assert set(item) in (s.ALLOWED_ITEM, s.ALLOWED_BREACH)

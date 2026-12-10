@@ -1,6 +1,6 @@
 #include "moveout/json_report.hpp"
 
-#include "moveout/markdown_report.hpp"
+#include "moveout/report_factory.hpp"
 
 namespace moveout {
 
@@ -12,6 +12,8 @@ json optionalDate(const std::optional<Date>& d) { return d ? json(d->iso()) : js
 }  // namespace
 
 std::string JsonReport::format() const { return "json"; }
+std::string JsonReport::fileExtension() const { return ".json"; }
+std::string JsonReport::mimeType() const { return "application/json"; }
 
 json JsonReport::build(const AnalysisResult& r) const {
     const Summary& s = r.summary;
@@ -73,7 +75,7 @@ json JsonReport::build(const AnalysisResult& r) const {
                             {"priority_rank", a.priorityRank}});
     }
 
-    return json{{"schema_version", 1},
+    json out{{"schema_version", 1},
                 {"today", r.meta.today},
                 {"identifier_type", r.meta.identifierType},
                 {"scenario", r.meta.scenario},
@@ -85,8 +87,16 @@ json JsonReport::build(const AnalysisResult& r) const {
                 {"accounts", accounts},
                 {"next_action", r.nextAction},
                 {"identifier_note", r.identifierNote},
-                {"report_markdown", MarkdownReport().generate(r)},
+                {"source", r.meta.source},
                 {"disclaimer", kDisclaimer}};
+    json files = json::object();
+    for (const auto& format : r.meta.reports) {  // only "markdown" / "html" pass request validation
+        const std::unique_ptr<ReportGenerator> generator = ReportFactory::create(format);
+        out["report_" + generator->format()] = generator->generate(r);
+        files[generator->format()] = {{"mime_type", generator->mimeType()}, {"extension", generator->fileExtension()}};
+    }
+    out["report_files"] = files;
+    return out;
 }
 
 std::string JsonReport::generate(const AnalysisResult& r) const {

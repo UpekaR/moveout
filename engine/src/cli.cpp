@@ -1,6 +1,7 @@
 #include "moveout/cli.hpp"
 
 #include <istream>
+#include <memory>
 #include <new>
 #include <ostream>
 #include <string>
@@ -10,6 +11,7 @@
 #include "moveout/engine.hpp"
 #include "moveout/engine_session.hpp"
 #include "moveout/errors.hpp"
+#include "moveout/report_factory.hpp"
 #include "moveout/request.hpp"
 
 namespace moveout {
@@ -38,6 +40,7 @@ std::string readAll(std::istream& in) {
 int runCli(int argc, char** argv, std::istream& in, std::ostream& out, std::ostream& err) {
     try {
         std::string configDir = "config";
+        std::string format = "json";
         for (int i = 1; i < argc; ++i) {
             const std::string arg = argv[i] ? argv[i] : "";
             if (arg == "--version") {
@@ -49,7 +52,19 @@ int runCli(int argc, char** argv, std::istream& in, std::ostream& out, std::ostr
                 configDir = argv[++i];
                 continue;
             }
+            if (arg == "--format") {  // json (default) | markdown | html: print only that report
+                if (i + 1 >= argc || !argv[i + 1]) return writeError(out, "--format needs json, markdown or html", 2);
+                format = argv[++i];
+                continue;
+            }
             return writeError(out, "unknown argument", 2);
+        }
+
+        std::unique_ptr<ReportGenerator> generator;
+        try {
+            generator = ReportFactory::create(format);
+        } catch (const ValidationError& e) {
+            return writeError(out, e.what(), 2);
         }
 
         EngineSession session(err);
@@ -62,9 +77,9 @@ int runCli(int argc, char** argv, std::istream& in, std::ostream& out, std::ostr
             } catch (const nlohmann::json::exception&) {  // parse_error, number overflow, ...
                 throw ValidationError("request is not valid JSON");
             }
-            const nlohmann::json response = engine.run(request);
-            session.setAccountCount(static_cast<int>(response.at("accounts").size()));
-            out << response.dump(-1, ' ', true) << "\n";
+            const AnalysisResult result = engine.analyze(RequestParser::parse(request));
+            session.setAccountCount(static_cast<int>(result.accounts.size()));
+            out << generator->generate(result) << (format == "json" ? "\n" : "");  // polymorphic call
             out.flush();
             return 0;
         } catch (const ValidationError& e) {

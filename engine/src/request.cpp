@@ -101,7 +101,7 @@ Request RequestParser::parse(const json& j) {
     if (!j.is_object()) throw ValidationError("request must be a JSON object");
     rejectUnknownKeys(j,
                       {"schema_version", "today", "identifier", "scenario", "deadline", "breach_check",
-                       "verification", "synthetic", "evidence", "user_states"},
+                       "verification", "synthetic", "evidence", "user_states", "source", "reports"},
                       "request");
 
     if (!j.contains("schema_version")) throw ValidationError("missing field schema_version");
@@ -144,6 +144,33 @@ Request RequestParser::parse(const json& j) {
     r.verification = requiredEnum(j, "verification", {"email_otp", "simulated", "none"}, "");
     if (!j.contains("synthetic")) throw ValidationError("missing field synthetic");
     r.synthetic = optionalBool(j, "synthetic", "synthetic");
+
+    // Phase 4 (additive): where the evidence came from. Absent -> derived. Demo and synthetic must agree, so a
+    // report can never present synthetic data as a real scan or the other way round.
+    if (j.contains("source")) {
+        r.source = requiredEnum(j, "source", {"live", "import", "demo"}, "");
+    } else if (r.synthetic) {
+        r.source = "demo";
+    } else {
+        r.source = r.verification == "none" ? "import" : "live";
+    }
+    if ((r.source == "demo") != r.synthetic) throw ValidationError("source demo requires synthetic true, and only it");
+
+    // Phase 4 (additive): which report texts to embed. Default keeps the Phase 3 response (Markdown only).
+    if (j.contains("reports")) {
+        const json& reps = j["reports"];
+        if (!reps.is_array()) throw ValidationError("reports must be a list");
+        for (const auto& rep : reps) {
+            const std::string f = checkedString(rep, "reports[]");
+            if (f != "markdown" && f != "html") throw ValidationError("unknown value in reports (markdown or html)");
+            if (std::find(r.reports.begin(), r.reports.end(), f) != r.reports.end()) {
+                throw ValidationError("duplicate value in reports");
+            }
+            r.reports.push_back(f);
+        }
+    } else {
+        r.reports = {"markdown"};
+    }
 
     if (!j.contains("evidence") || !j["evidence"].is_array()) throw ValidationError("missing field evidence (a list)");
     const json& ev = j["evidence"];

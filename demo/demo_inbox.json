@@ -1,0 +1,606 @@
+{
+ "_note": "SYNTHETIC. Invented person Alex Demo (alex.demo@example.org). People use invented .demo names or example.org/.example addresses; real company names appear only as message senders. Dates are today minus days_ago at load time.",
+ "identifier": "alex.demo@example.org",
+ "messages": [
+  {
+   "from": "Revolut <no-reply@revolut.com>",
+   "subject": "Your Revolut verification code is 482913",
+   "days_ago": 3
+  },
+  {
+   "from": "Revolut <no-reply@revolut.com>",
+   "subject": "Your Revolut verification code is 730215",
+   "days_ago": 17
+  },
+  {
+   "from": "Revolut <no-reply@revolut.com>",
+   "subject": "Your Revolut verification code is 118264",
+   "days_ago": 41
+  },
+  {
+   "from": "Revolut <no-reply@revolut.com>",
+   "subject": "Your Revolut verification code is 905531",
+   "days_ago": 95
+  },
+  {
+   "from": "Revolut <info@revolut.com>",
+   "subject": "Your monthly statement is ready",
+   "days_ago": 33
+  },
+  {
+   "from": "Swedbank <noreply@swedbank.lv>",
+   "subject": "Login code 554210",
+   "days_ago": 12
+  },
+  {
+   "from": "Swedbank <noreply@swedbank.lv>",
+   "subject": "Login code 201977",
+   "days_ago": 70
+  },
+  {
+   "from": "Swedbank <info@swedbank.lv>",
+   "subject": "New card terms from 1 January",
+   "days_ago": 60
+  },
+  {
+   "from": "SEB <noreply@seb.lv>",
+   "subject": "Reset your Internetbanka password",
+   "days_ago": 29
+  },
+  {
+   "from": "SEB <noreply@seb.lv>",
+   "subject": "Security notice: new device signed in",
+   "days_ago": 140
+  },
+  {
+   "from": "PayPal <service@paypal.com>",
+   "subject": "Your PayPal security code: 613388",
+   "days_ago": 8
+  },
+  {
+   "from": "PayPal <service@paypal.com>",
+   "subject": "Your PayPal security code: 240906",
+   "days_ago": 150
+  },
+  {
+   "from": "PayPal <service@intl.paypal.com>",
+   "subject": "Receipt for your payment to Nordwind Shop",
+   "days_ago": 21
+  },
+  {
+   "from": "Wise <noreply@wise.com>",
+   "subject": "Welcome to Wise",
+   "days_ago": 610
+  },
+  {
+   "from": "Google <no-reply@accounts.google.com>",
+   "subject": "Security alert: new sign-in on Windows",
+   "days_ago": 6
+  },
+  {
+   "from": "Google <no-reply@accounts.google.com>",
+   "subject": "Your Google verification code is 771204",
+   "days_ago": 44
+  },
+  {
+   "from": "YouTube <noreply@youtube.com>",
+   "subject": "Weekly picks for you",
+   "days_ago": 15
+  },
+  {
+   "from": "Apple <no_reply@email.apple.com>",
+   "subject": "Your receipt from Apple",
+   "days_ago": 19
+  },
+  {
+   "from": "<no-reply@appleid.com>",
+   "subject": "Your Apple ID was used to sign in to iCloud",
+   "days_ago": 26
+  },
+  {
+   "from": "Apple <appleid@id.apple.com>",
+   "subject": "Your Apple ID verification code is 408812",
+   "days_ago": 52
+  },
+  {
+   "from": "iCloud <news@insideicloud.icloud.com>",
+   "subject": "iCloud+ storage offer",
+   "days_ago": 90
+  },
+  {
+   "from": "Microsoft account team <account-security-noreply@accountprotection.microsoft.com>",
+   "subject": "Microsoft account security code: 662041",
+   "days_ago": 37
+  },
+  {
+   "from": "Microsoft <msa@microsoft.com>",
+   "subject": "Your Microsoft Rewards digest",
+   "days_ago": 120
+  },
+  {
+   "from": "Smart-ID <info@smart-id.com>",
+   "subject": "Your Smart-ID account verification",
+   "days_ago": 200
+  },
+  {
+   "from": "Latvija.lv <noreply@latvija.lv>",
+   "subject": "Confirm your e-address",
+   "days_ago": 88
+  },
+  {
+   "from": "Telegram <noreply@telegram.org>",
+   "subject": "Telegram login code 50817",
+   "days_ago": 160
+  },
+  {
+   "from": "GitHub <noreply@github.com>",
+   "subject": "[GitHub] Please verify your device",
+   "days_ago": 23
+  },
+  {
+   "from": "GitHub <noreply@github.com>",
+   "subject": "[GitHub] A new SSH key was added",
+   "days_ago": 180
+  },
+  {
+   "from": "LinkedIn <messages-noreply@linkedin.com>",
+   "subject": "You appeared in 9 searches this week",
+   "days_ago": 11
+  },
+  {
+   "from": "LinkedIn <security-noreply@linkedin.com>",
+   "subject": "LinkedIn password reset",
+   "days_ago": 400
+  },
+  {
+   "from": "Facebook <security@facebookmail.com>",
+   "subject": "Facebook confirmation code 47201",
+   "days_ago": 260
+  },
+  {
+   "from": "Instagram <no-reply@mail.instagram.com>",
+   "subject": "Verify your Instagram account",
+   "days_ago": 300
+  },
+  {
+   "from": "TikTok <noreply@tiktok.com>",
+   "subject": "Your TikTok weekly digest",
+   "days_ago": 45
+  },
+  {
+   "from": "X <info@x.com>",
+   "subject": "Confirm your X account",
+   "days_ago": 520
+  },
+  {
+   "from": "Amazon.de <bestellbestaetigung@amazon.de>",
+   "subject": "Your Amazon.de order of a USB-C cable",
+   "days_ago": 14
+  },
+  {
+   "from": "Amazon <account-update@amazon.com>",
+   "subject": "Amazon password assistance",
+   "days_ago": 210
+  },
+  {
+   "from": "Wolt <info@wolt.com>",
+   "subject": "Your Wolt order receipt",
+   "days_ago": 9
+  },
+  {
+   "from": "Wolt <info@wolt.com>",
+   "subject": "Weekend deal: free delivery",
+   "days_ago": 30
+  },
+  {
+   "from": "Omniva <info@omniva.lv>",
+   "subject": "Your parcel is waiting at the parcel terminal",
+   "days_ago": 18
+  },
+  {
+   "from": "DPD <noreply@dpd.lv>",
+   "subject": "Your DPD parcel is on its way",
+   "days_ago": 64
+  },
+  {
+   "from": "ss.lv <info@ss.lv>",
+   "subject": "Confirm your ss.lv account",
+   "days_ago": 700
+  },
+  {
+   "from": "Bolt <receipts@bolt.eu>",
+   "subject": "Your Bolt ride receipt",
+   "days_ago": 27
+  },
+  {
+   "from": "Bolt <info@bolt.eu>",
+   "subject": "Bolt special offer",
+   "days_ago": 75
+  },
+  {
+   "from": "airBaltic <noreply@airbaltic.com>",
+   "subject": "Your booking confirmation RIX-AMS",
+   "days_ago": 130
+  },
+  {
+   "from": "Booking.com <noreply@booking.com>",
+   "subject": "Booking confirmed: Hotel Demo Amsterdam",
+   "days_ago": 128
+  },
+  {
+   "from": "Uber <uber@uber.com>",
+   "subject": "Welcome to Uber",
+   "days_ago": 900
+  },
+  {
+   "from": "Steam <noreply@steampowered.com>",
+   "subject": "Steam Winter Sale starts now",
+   "days_ago": 410
+  },
+  {
+   "from": "Steam <noreply@steampowered.com>",
+   "subject": "Steam Summer Sale highlights",
+   "days_ago": 580
+  },
+  {
+   "from": "Discord <noreply@discord.com>",
+   "subject": "Discord newsletter: what's new",
+   "days_ago": 450
+  },
+  {
+   "from": "Spotify <no-reply@spotify.com>",
+   "subject": "Welcome to Spotify Premium",
+   "days_ago": 760
+  },
+  {
+   "from": "NovaShop <hello@novashop.example>",
+   "subject": "Welcome to NovaShop - confirm your account",
+   "days_ago": 22
+  },
+  {
+   "from": "NovaShop Orders <orders@novashop.example>",
+   "subject": "Your NovaShop order has shipped",
+   "days_ago": 20
+  },
+  {
+   "from": "NovaShop Support <help@mail.novashop.example>",
+   "subject": "Reset your NovaShop password",
+   "days_ago": 48
+  },
+  {
+   "from": "Lumen Fitness <app@lumenfit.example>",
+   "subject": "Your Lumen Fitness login code is 3391",
+   "days_ago": 35
+  },
+  {
+   "from": "Kino Rio <tickets@kinorio.example>",
+   "subject": "Welcome to Kino Rio",
+   "days_ago": 160
+  },
+  {
+   "from": "BalticRent <no-reply@balticrent.example>",
+   "subject": "Verify your BalticRent account",
+   "days_ago": 380
+  },
+  {
+   "from": "Canva <no-reply@canva.com>",
+   "subject": "Welcome to Canva",
+   "days_ago": 820
+  },
+  {
+   "from": "Riga Coworking <team@rigacowork.example>",
+   "subject": "Your account password was changed",
+   "days_ago": 99
+  },
+  {
+   "from": "Studio Lumen <hello@studiolumen.example>",
+   "subject": "Verify your email for Studio Lumen",
+   "days_ago": 205
+  },
+  {
+   "from": "Parkly <noreply@parkly.example>",
+   "subject": "Parkly sign-in code 702344",
+   "days_ago": 4
+  },
+  {
+   "from": "Lumen Gallery <news@lumen-gallery.example>",
+   "subject": "New exhibition opens Friday",
+   "days_ago": 10
+  },
+  {
+   "from": "Baltic Tea House <hello@baltictea.example>",
+   "subject": "Our winter blends are here",
+   "days_ago": 40
+  },
+  {
+   "from": "Riga Marathon <info@rigamarathon.example>",
+   "subject": "Spring 2026 programme",
+   "days_ago": 85
+  },
+  {
+   "from": "City Library <info@citylibrary.example>",
+   "subject": "Opening hours over the holidays",
+   "days_ago": 16
+  },
+  {
+   "from": "Daugava Rowing Club <club@daugavarowing.example>",
+   "subject": "Training schedule update",
+   "days_ago": 55
+  },
+  {
+   "from": "Old Town Bakery <bakery@oldtown.example>",
+   "subject": "Fresh rye bread this weekend",
+   "days_ago": 7
+  },
+  {
+   "from": "Nordic Design Weekly <digest@nordicdesign.example>",
+   "subject": "Ten chairs we loved this month",
+   "days_ago": 31
+  },
+  {
+   "from": "Green Riga <hello@greenriga.example>",
+   "subject": "Volunteer day photos",
+   "days_ago": 100
+  },
+  {
+   "from": "Steam Valley Farm <hello@steamvalley.example>",
+   "subject": "Spring update from the farm",
+   "days_ago": 140
+  },
+  {
+   "from": "Bolt Bikes Riga <shop@boltbikes.example>",
+   "subject": "Summer collection preview",
+   "days_ago": 230
+  },
+  {
+   "from": "Marta Liepa <marta.liepa.demo@gmail.com>",
+   "subject": "Dinner on Saturday?",
+   "days_ago": 2
+  },
+  {
+   "from": "Marta Liepa <marta.liepa.demo@gmail.com>",
+   "subject": "Photos from the trip",
+   "days_ago": 25
+  },
+  {
+   "from": "Peteris Ozols <peteris.ozols.demo@icloud.com>",
+   "subject": "Wifi password for the flat",
+   "days_ago": 13
+  },
+  {
+   "from": "Peteris Ozols <peteris.ozols.demo@icloud.com>",
+   "subject": "My account of the hike",
+   "days_ago": 66
+  },
+  {
+   "from": "Anna Berzina <anna.berzina.demo@gmail.com>",
+   "subject": "Your verification code for the club list",
+   "days_ago": 39
+  },
+  {
+   "from": "Jonas Demo <jonas.demo@gmail.com>",
+   "subject": "Welcome back to Riga!",
+   "days_ago": 58
+  },
+  {
+   "from": "Laura Demo <laura.demo@icloud.com>",
+   "subject": "Security deposit for the flat",
+   "days_ago": 80
+  },
+  {
+   "from": "Grandma Demo <grandma.demo@gmail.com>",
+   "subject": "Happy birthday",
+   "days_ago": 300
+  },
+  {
+   "from": "Ilze Demo <ilze.demo@gmail.com>",
+   "subject": "Notes from the meeting",
+   "days_ago": 47
+  },
+  {
+   "from": "Karlis Demo <karlis.demo@icloud.com>",
+   "subject": "Concert tickets",
+   "days_ago": 112
+  },
+  {
+   "from": "Alex Demo <alex.demo@example.org>",
+   "subject": "Passwords backup (do not delete)",
+   "days_ago": 34
+  },
+  {
+   "from": "Alex <ALEX.DEMO@example.org>",
+   "subject": "Account numbers for tax return",
+   "days_ago": 210
+  },
+  {
+   "from": "Alex Demo <alex.demo@example.org>",
+   "subject": "Reminder: change bank login",
+   "days_ago": 3
+  },
+  {
+   "from": "Marta Liepa <marta.liepa.demo@gmail.com>",
+   "subject": "Re: your account of the weekend",
+   "days_ago": 1
+  },
+  {
+   "from": "Studio Lumen <hello@studiolumen.example>",
+   "subject": "Re: workshop invoice",
+   "days_ago": 200
+  },
+  {
+   "from": "Riga Coworking <team@rigacowork.example>",
+   "subject": "Fwd: Password for the meeting room screen",
+   "days_ago": 98
+  },
+  {
+   "from": "Office Demo <office@workplace.example>",
+   "subject": "Fwd: Your verification code for the printer portal",
+   "days_ago": 150
+  },
+  {
+   "from": "Kristaps Demo <kristaps@workplace.example>",
+   "subject": "RE: login details for the shared drive",
+   "days_ago": 151
+  },
+  {
+   "from": "Revolut <info@revolut.com>",
+   "subject": "Revolut weekly digest",
+   "days_ago": 50
+  },
+  {
+   "from": "Revolut <info@revolut.com>",
+   "subject": "Revolut weekly digest",
+   "days_ago": 110
+  },
+  {
+   "from": "Revolut <info@revolut.com>",
+   "subject": "Revolut weekly digest",
+   "days_ago": 170
+  },
+  {
+   "from": "Revolut <info@revolut.com>",
+   "subject": "Revolut weekly digest",
+   "days_ago": 230
+  },
+  {
+   "from": "Revolut <info@revolut.com>",
+   "subject": "Revolut weekly digest",
+   "days_ago": 290
+  },
+  {
+   "from": "Wolt <info@wolt.com>",
+   "subject": "Your Wolt order receipt",
+   "days_ago": 5
+  },
+  {
+   "from": "Wolt <info@wolt.com>",
+   "subject": "Your Wolt order receipt",
+   "days_ago": 40
+  },
+  {
+   "from": "Wolt <info@wolt.com>",
+   "subject": "Your Wolt order receipt",
+   "days_ago": 95
+  },
+  {
+   "from": "Omniva <info@omniva.lv>",
+   "subject": "Parcel delivered",
+   "days_ago": 26
+  },
+  {
+   "from": "Omniva <info@omniva.lv>",
+   "subject": "Parcel delivered",
+   "days_ago": 61
+  },
+  {
+   "from": "LinkedIn <messages-noreply@linkedin.com>",
+   "subject": "New jobs for you",
+   "days_ago": 19
+  },
+  {
+   "from": "LinkedIn <messages-noreply@linkedin.com>",
+   "subject": "New jobs for you",
+   "days_ago": 49
+  },
+  {
+   "from": "LinkedIn <messages-noreply@linkedin.com>",
+   "subject": "New jobs for you",
+   "days_ago": 79
+  },
+  {
+   "from": "LinkedIn <messages-noreply@linkedin.com>",
+   "subject": "New jobs for you",
+   "days_ago": 109
+  },
+  {
+   "from": "Google <no-reply@accounts.google.com>",
+   "subject": "Security alert: app password created",
+   "days_ago": 12
+  },
+  {
+   "from": "Google <no-reply@accounts.google.com>",
+   "subject": "Security alert: app password created",
+   "days_ago": 42
+  },
+  {
+   "from": "Amazon.de <bestellbestaetigung@amazon.de>",
+   "subject": "Your Amazon.de order has shipped",
+   "days_ago": 73
+  },
+  {
+   "from": "Amazon.de <bestellbestaetigung@amazon.de>",
+   "subject": "Your Amazon.de order has shipped",
+   "days_ago": 163
+  },
+  {
+   "from": "GitHub <noreply@github.com>",
+   "subject": "[GitHub] Your monthly digest",
+   "days_ago": 63
+  },
+  {
+   "from": "Booking.com <noreply@booking.com>",
+   "subject": "Genius deal: 15% off",
+   "days_ago": 190
+  },
+  {
+   "from": "airBaltic <noreply@airbaltic.com>",
+   "subject": "Check in now for your flight",
+   "days_ago": 128
+  },
+  {
+   "from": "Swedbank <info@swedbank.lv>",
+   "subject": "Your monthly account statement",
+   "days_ago": 16
+  },
+  {
+   "from": "Swedbank <info@swedbank.lv>",
+   "subject": "Your monthly account statement",
+   "days_ago": 46
+  },
+  {
+   "from": "Swedbank <info@swedbank.lv>",
+   "subject": "Your monthly account statement",
+   "days_ago": 76
+  },
+  {
+   "from": "Bolt <receipts@bolt.eu>",
+   "subject": "Your Bolt ride receipt",
+   "days_ago": 22
+  },
+  {
+   "from": "Bolt <receipts@bolt.eu>",
+   "subject": "Your Bolt ride receipt",
+   "days_ago": 82
+  },
+  {
+   "from": "PayPal <service@paypal.com>",
+   "subject": "You sent a payment",
+   "days_ago": 57
+  },
+  {
+   "from": "Spotify <no-reply@spotify.com>",
+   "subject": "Spotify Wrapped digest",
+   "days_ago": 740
+  },
+  {
+   "from": "Facebook <notification@facebookmail.com>",
+   "subject": "You have 4 new notifications",
+   "days_ago": 270
+  },
+  {
+   "from": "Marta Liepa <marta.liepa.demo@gmail.com>",
+   "subject": "Re: Dinner on Saturday?",
+   "days_ago": 2
+  },
+  {
+   "from": "Ilze Demo <ilze.demo@gmail.com>",
+   "subject": "Fwd: Account details for the trip budget",
+   "days_ago": 47
+  },
+  {
+   "from": "Old Town Bakery <bakery@oldtown.example>",
+   "subject": "Christmas pre-orders open",
+   "days_ago": 20
+  }
+ ]
+}

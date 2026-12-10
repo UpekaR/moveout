@@ -48,6 +48,12 @@ AnalysisResult Engine::analyze(const Request& req) const {
     result.meta.breachCheck = req.breachCheck;
     result.meta.verification = req.verification;
     result.meta.synthetic = req.synthetic;
+    result.meta.source = req.source;
+    result.meta.reports = req.reports;
+    for (const auto& name : RiskConfig::factorNames()) result.method.weights.emplace_back(name, config_.weight(name));
+    result.method.critical = config_.threshold("critical");
+    result.method.high = config_.threshold("high");
+    result.method.medium = config_.threshold("medium");
 
     for (auto& acc : found.accounts) {
         const auto st = req.userStates.find(acc->id());

@@ -219,3 +219,72 @@ TEST_CASE(cli_no_exception_escapes) {
         CHECK(code != 0);
     }
 }
+
+TEST_CASE(cli_format_markdown_and_html_print_only_the_report) {
+    const std::string sample = th::readFile(th::fixture("sample_request.json"));
+    CliResult r = runCli({"--config-dir", th::configDir(), "--format", "markdown"}, sample);
+    CHECK_EQ(r.code, 0);
+    CHECK(r.out.rfind("# MoveOut migration report", 0) == 0);
+    CHECK(r.out.find("\"schema_version\"") == std::string::npos);
+    r = runCli({"--format", "html", "--config-dir", th::configDir()}, sample);
+    CHECK_EQ(r.code, 0);
+    CHECK(r.out.rfind("<!DOCTYPE html>", 0) == 0);
+    CHECK(r.out.find("</html>") != std::string::npos);
+    CHECK(r.out.find("\"schema_version\"") == std::string::npos);
+    r = runCli({"--config-dir", th::configDir(), "--format", "json"}, sample);
+    CHECK_EQ(r.code, 0);
+    CHECK(th::json::parse(r.out)["schema_version"] == 1);
+}
+
+TEST_CASE(cli_format_unknown_or_missing_exit_2) {
+    const std::string sample = th::readFile(th::fixture("sample_request.json"));
+    CliResult r = runCli({"--config-dir", th::configDir(), "--format", "pdf"}, sample);
+    CHECK_EQ(r.code, 2);
+    CHECK(isOnlyErrorObject(r));
+    CHECK(r.out.find("pdf") == std::string::npos);  // the error never echoes the value
+    r = runCli({"--config-dir", th::configDir(), "--format"}, sample);
+    CHECK_EQ(r.code, 2);
+    CHECK(isOnlyErrorObject(r));
+}
+
+TEST_CASE(cli_reports_field_validation) {
+    th::json req = th::goldenRevolut();
+    CliResult r = runWithConfig(req.dump());  // default: Markdown only
+    th::json j = th::json::parse(r.out);
+    CHECK(j.contains("report_markdown"));
+    CHECK(!j.contains("report_html"));
+    CHECK_EQ(j["report_files"]["markdown"]["extension"].get<std::string>(), std::string(".md"));
+    req["reports"] = th::json::array({"html"});
+    j = th::json::parse(runWithConfig(req.dump()).out);
+    CHECK(j.contains("report_html"));
+    CHECK(!j.contains("report_markdown"));
+    CHECK_EQ(j["report_files"]["html"]["mime_type"].get<std::string>(), std::string("text/html; charset=utf-8"));
+    CHECK(!j["report_files"].contains("markdown"));
+    req["reports"] = th::json::array({"markdown", "html"});
+    j = th::json::parse(runWithConfig(req.dump()).out);
+    CHECK(j.contains("report_html") && j.contains("report_markdown"));
+    for (const th::json& bad : {th::json::array({"pdf"}), th::json::array({"html", "html"}), th::json("html"),
+                                th::json::array({"json"}), th::json::array({1})}) {
+        req["reports"] = bad;
+        r = runWithConfig(req.dump());
+        CHECK_EQ(r.code, 2);
+        CHECK(isOnlyErrorObject(r));
+    }
+}
+
+TEST_CASE(cli_source_field_validation) {
+    th::json req = th::goldenRevolut();
+    th::json j = th::json::parse(runWithConfig(req.dump()).out);
+    CHECK_EQ(j["source"].get<std::string>(), std::string("live"));  // derived: email_otp -> live
+    req["source"] = "import";
+    CHECK_EQ(th::json::parse(runWithConfig(req.dump()).out)["source"].get<std::string>(), std::string("import"));
+    req["source"] = "demo";  // synthetic is false
+    CliResult r = runWithConfig(req.dump());
+    CHECK_EQ(r.code, 2);
+    req["source"] = "live";
+    req["synthetic"] = true;
+    CHECK_EQ(runWithConfig(req.dump()).code, 2);
+    req["source"] = "elsewhere";
+    req["synthetic"] = false;
+    CHECK_EQ(runWithConfig(req.dump()).code, 2);
+}

@@ -8,6 +8,9 @@ Flow:
        POST /api/inbox  {app_password}  -> IMAP header scan; headers are sanitised at once and analysed
   4. POST /api/analyze                  -> browser imports (SMS .xml, MBOX), re-sanitised, analysed
      PUT  /api/analysis/{id}/states     -> new migration statuses, engine re-runs on the stored evidence
+     GET  /api/analysis/{id}/report     -> Markdown or HTML report produced by the engine, as a download
+  5. POST /api/demo/start               -> synthetic dataset from demo/, same sanitiser and engine path
+     POST /api/demo/{id}/breaches       -> synthetic breach records for a demo analysis
 
 The scan endpoints always use the email stored in the session, never one sent by the client,
 so a person can only ever scan an address they proved they own.
@@ -36,13 +39,13 @@ from email.message import EmailMessage
 from email.utils import parseaddr, parsedate_to_datetime
 from typing import Literal
 
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from backend import sanitize, settings
+from backend import demo, sanitize, settings
 from backend.analysis_store import AnalysisStore, owner_for_secret, owner_for_session
 from backend.engine_client import BUILD_HINT, EngineClient, EngineFailure, EngineInputError, EngineUnavailable
 
@@ -73,14 +76,15 @@ log = logging.getLogger("moveout.server")
 @asynccontextmanager
 async def lifespan(_app):
     for w in startup_warnings():
-        log.warning(w)
-        print("WARNING:", w, flush=True)
+        log.warning(w)  # once, through logging only (Phase 4: no second print)
     yield
 
 
 app = FastAPI(title="Move Out", docs_url=None, redoc_url=None, lifespan=lifespan)
 
-CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+# Phase 4: no 'unsafe-inline' for styles. Served pages have no style attributes or <style> blocks; dynamic widths
+# are set through the CSSOM (element.style.width), which style-src does not restrict.
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
        "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 
 
@@ -317,13 +321,19 @@ def finish(analysis: dict) -> dict:
     return analysis
 
 
-def run_engine(a, identifier: str | None, live: bool) -> dict:
-    """Runs the engine on a stored analysis. Stored items are already sanitised; they are not touched again."""
+def today_iso() -> str:
+    """The server's local date, the engine's "today" (one place, so tests can fix it)."""
+    return date.today().isoformat()
+
+
+def run_engine(a, identifier: str | None, live: bool, reports: list | None = None) -> dict:
+    """Runs the engine on a stored analysis. Stored items are already sanitised; they are not touched again.
+    `source` follows the analysis kind, so reports always say where the data came from."""
     req = sanitize.build_engine_request(
-        today=date.today().isoformat(), identifier_type=a.identifier_type, provider=a.provider,
+        today=today_iso(), identifier_type=a.identifier_type, provider=a.provider,
         scenario=a.scenario, deadline=a.deadline, breach_check=a.breach_check, verification=a.verification,
         synthetic=a.synthetic, evidence=a.email_evidence, breach_evidence=a.breach_evidence,
-        user_states=a.user_states)
+        user_states=a.user_states, source=a.kind, reports=reports)
     try:
         return finish(ENGINE.analyse(req, identifier))
     except sanitize.PrivacyViolation:
@@ -360,12 +370,14 @@ def _valid_iso(v: str | None) -> str | None:
 
 
 class StartBody(BaseModel):
-    email: str
+    model_config = STRICT
+    email: str = Field(max_length=254)
 
 
 class VerifyBody(BaseModel):
-    email: str
-    code: str
+    model_config = STRICT
+    email: str = Field(max_length=254)
+    code: str = Field(max_length=20)
 
 
 class InboxBody(BaseModel):
@@ -440,6 +452,18 @@ class SettingsBody(BaseModel):
         return _valid_iso(v)
 
 
+class DemoBody(BaseModel):
+    model_config = STRICT
+    dataset: Literal["email", "phone"]
+    scenario: Scenario | None = None
+    deadline: str | None = Field(default=None, pattern=ISO)
+
+    @field_validator("deadline")
+    @classmethod
+    def _iso(cls, v):
+        return _valid_iso(v)
+
+
 class PlanBody(BaseModel):
     model_config = STRICT
     identifier_type: Literal["email", "phone"]
@@ -457,7 +481,7 @@ class PlanBody(BaseModel):
 def config():
     version = ENGINE.version()
     return {"dev": DEV, "breaches": bool(HIBP_KEY), "inbox_limit": INBOX_LIMIT,
-            "verification": "simulated" if DEV else "email_otp",
+            "verification": "simulated" if DEV else "email_otp", "demo_default": settings.DEMO_DEFAULT,
             "engine": {"available": version is not None, "version": version}}
 
 
@@ -529,7 +553,8 @@ def live_analysis(token: str, s: dict, scenario: str | None = None, deadline: st
 
 def wrap(a, analysis: dict, **extra) -> dict:
     """Common response: the analysis plus privacy-safe counts the server knows (live scans only)."""
-    return {"analysis_id": a.id, **extra, "dropped_self_sent": a.dropped_self_sent if a.kind == "live" else None,
+    known = a.kind in ("live", "demo")  # imports: the browser already dropped them, the server cannot count them
+    return {"analysis_id": a.id, **extra, "dropped_self_sent": a.dropped_self_sent if known else None,
             "analysis": analysis}
 
 
@@ -617,13 +642,14 @@ def inbox(body: InboxBody, request: Request, authorization: str | None = Header(
 @app.post("/api/analyze")
 def analyze(body: AnalyzeBody, request: Request):
     limit_ip(request, "analyze", "Too many analyses from this device. Wait a few minutes.")
+    if body.synthetic:  # Phase 4: synthetic analyses come only from /api/demo/*, never from client evidence
+        raise HTTPException(400, "Synthetic data is available only through the demo. Use \"Try the demo\".")
     check_scenario(body.identifier_type, body.scenario)
     identifier = (body.identifier or "").strip() or None  # used only to scrub and drop self-sent items
     items = [sanitize.sanitize_import_item(it.model_dump(), identifier, SECRET) for it in body.evidence]
     items = [x for x in items if x is not None][:settings.MAX_EVIDENCE_ITEMS]
     owner_secret = secrets.token_urlsafe(24)
-    kind = "demo" if body.synthetic else "import"
-    a = STORE.create(owner=owner_for_secret(owner_secret), kind=kind, synthetic=body.synthetic,
+    a = STORE.create(owner=owner_for_secret(owner_secret), kind="import", synthetic=False,
                      verification="none", identifier_type=body.identifier_type,
                      provider=sanitize.provider_for(body.identifier_type, identifier),
                      scenario=body.scenario or default_scenario(body.identifier_type), deadline=body.deadline,
@@ -663,7 +689,7 @@ def plan(body: PlanBody, request: Request):
     scenario = body.scenario or default_scenario(body.identifier_type)
     check_scenario(body.identifier_type, scenario)
     req = sanitize.build_engine_request(
-        today=date.today().isoformat(), identifier_type=body.identifier_type, provider="none", scenario=scenario,
+        today=today_iso(), identifier_type=body.identifier_type, provider="none", scenario=scenario,
         deadline=body.deadline, breach_check="not_checked", verification="none", synthetic=False, evidence=[])
     try:
         out = ENGINE.analyse(req)
@@ -675,6 +701,77 @@ def plan(body: PlanBody, request: Request):
         raise HTTPException(500, "Analysis failed.")
     return {"scenario": scenario, "deadline": body.deadline, "days_remaining": out["summary"]["days_remaining"],
             "identifier_note": out["identifier_note"], "next_action": out["next_action"]}
+
+
+REPORT_FORMATS = ("markdown", "html")
+
+
+@app.get("/api/analysis/{analysis_id}/report")
+def report(analysis_id: str, request: Request, fmt: str = Query("markdown", alias="format", max_length=20),
+           authorization: str | None = Header(default=None),
+           x_analysis_secret: str | None = Header(default=None)):
+    """The engine's report for a stored analysis, as a file download. Same owner rules as .../states.
+    Re-runs the engine on the stored evidence; never rescans. Python only picks the format."""
+    limit_ip(request, "report", "Too many report downloads from this device. Wait a few minutes.")
+    if fmt not in REPORT_FORMATS:
+        raise HTTPException(400, "Unknown report format. Use markdown or html.")
+    a, identifier = find_analysis(analysis_id, authorization, x_analysis_secret)
+    out = run_engine(a, identifier, live=a.kind == "live", reports=[fmt])
+    meta = out.get("report_files", {}).get(fmt) or {}
+    mime, ext = meta.get("mime_type"), meta.get("extension")
+    if not isinstance(mime, str) or not isinstance(ext, str) or not ext.startswith("."):
+        raise HTTPException(500, "Analysis failed.")
+    day = out["today"]  # validated ISO date from the engine
+    name = (f"SYNTHETIC-MoveOut-demo-report-{day}" if a.synthetic else f"MoveOut-report-{day}") + ext
+    return Response(content=out["report_" + fmt].encode("utf-8"), media_type=mime,
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@app.post("/api/demo/start")
+def demo_start(body: DemoBody, request: Request):
+    """Synthetic analysis from demo/ only. No client evidence, no session, no IMAP, no HIBP."""
+    limit_ip(request, "demo", "Too many demo runs from this device. Wait a few minutes.")
+    itype = "email" if body.dataset == "email" else "phone"
+    check_scenario(itype, body.scenario)
+    require_engine()
+    today = today_iso()
+    try:
+        if itype == "email":
+            items, self_sent = demo.email_items(today, SECRET)
+        else:
+            items, self_sent = demo.sms_items(today, SECRET), 0
+    except (OSError, ValueError, KeyError):
+        log.error("demo dataset could not be read")
+        raise HTTPException(500, "The demo data could not be loaded. Check the demo/ folder.")
+    owner_secret = secrets.token_urlsafe(24)
+    a = STORE.create(owner=owner_for_secret(owner_secret), kind="demo", synthetic=True, verification="none",
+                     identifier_type=itype, provider="other" if itype == "email" else "none",
+                     scenario=body.scenario or default_scenario(itype), deadline=body.deadline,
+                     breach_check="not_checked", email_evidence=items[:settings.MAX_EVIDENCE_ITEMS])
+    a.dropped_self_sent = self_sent
+    analysis = run_engine(a, demo.DEMO_EMAIL if itype == "email" else None, live=False)
+    return wrap(a, analysis, owner_secret=owner_secret, dataset=body.dataset)
+
+
+@app.post("/api/demo/{analysis_id}/breaches")
+def demo_breaches(analysis_id: str, request: Request, x_analysis_secret: str | None = Header(default=None)):
+    """Synthetic breach records for a demo analysis (owner secret only). Any other kind -> 404."""
+    limit_ip(request, "demo_breaches", "Too many breach checks from this device. Wait a few minutes.")
+    sweep()
+    a = STORE.get(analysis_id, owner_for_secret(x_analysis_secret)) if x_analysis_secret else None
+    if a is None or a.kind != "demo":
+        raise HTTPException(404, "This analysis has expired or does not exist. Scan again.")
+    if a.identifier_type != "email":
+        raise HTTPException(400, "The synthetic breach check is part of the email demo.")
+    try:
+        records = demo.breach_records()
+        a.breach_evidence = demo.breach_items()
+    except (OSError, ValueError, KeyError):
+        log.error("demo breach data could not be read")
+        raise HTTPException(500, "The demo data could not be loaded. Check the demo/ folder.")
+    a.breach_check = "checked"
+    analysis = run_engine(a, demo.DEMO_EMAIL, live=False)
+    return {"breaches": records, "breach_check": a.breach_check, **wrap(a, analysis)}
 
 
 app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")

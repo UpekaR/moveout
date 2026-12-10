@@ -200,7 +200,12 @@ note the version and MIT license in `engine/third_party/README.md`.
 ## 7. Python ↔ C++ contract (schema_version 1)
 
 The engine at `fb17890` (plus the Phase 2 sender-format fix and the Phase 3 changes below) is the source of truth;
-this section describes it. Phase 3 added fields but no breaking change, so `schema_version` stays 1.
+this section describes it. Phases 3 and 4 added fields but no breaking change, so `schema_version` stays 1.
+
+CLI (Phase 4, for presentations): `moveout_engine --config-dir config --format json|markdown|html` (default `json`).
+With `markdown` or `html` only that report is printed (`--format pdf` or a missing value → exit 2). Example:
+`Get-Content demo\demo_request.json | build\moveout_engine.exe --config-dir config --format html > report.html`.
+The HTML report is pure ASCII (non-ASCII as numeric entities), so Windows PowerShell redirection cannot garble it.
 
 Transport: `subprocess.run([ENGINE_PATH, "--config-dir", CONFIG_DIR], input=bytes, capture_output=True,
 timeout=10, cwd=PROJECT_ROOT)`; on Windows add `creationflags=subprocess.CREATE_NO_WINDOW`. Data only via stdin,
@@ -236,6 +241,8 @@ On a non-zero exit stdout holds only `{"error": "...", "code": N}`. Log only exi
   "breach_check": "not_checked|checked|unavailable",
   "verification": "email_otp|simulated|none",
   "synthetic": false,
+  "source": "live|import|demo",            // optional (Phase 4); derived when absent
+  "reports": ["markdown", "html"],         // optional (Phase 4); default ["markdown"]
   "evidence": [
     { "source": "email|sms", "sender": "string", "text": "masked string", "date": "YYYY-MM-DD|null", "has_code": true },
     { "source": "breach", "service_hint": "domain or name", "date": "YYYY-MM-DD|null", "classes": ["..."] }
@@ -256,6 +263,9 @@ accepts `@` in `sender`; the Python guard forbids it, so it never arrives.) `use
 Phase 3: `evidence` may be empty (used by `POST /api/plan`); the scenario must fit the identifier type —
 `phone_change` only for phone, `graduation`/`leaving_job`/`closing_email` only for email, `moving_country` for
 both — otherwise exit 2.
+Phase 4: `source` is `live|import|demo` (Python sets it from the analysis kind; absent → `demo` if synthetic, else
+`import` for verification `none`, else `live`); `source: demo` ⇔ `synthetic: true`, otherwise exit 2. `reports` holds
+unique values from `{"markdown","html"}` (unknown or duplicate → exit 2); absent → `["markdown"]`.
 
 **Sender format produced by `backend/sanitize.py`** (no `@`, no digits):
 - service email sender → `"<display name> <domain>"` or `"<domain>"` (`Revolut <no-reply@revolut.com>` →
@@ -302,7 +312,10 @@ keys and account ids stay stable.
       "recommendation": "string", "priority_rank": 1, "how": "string", "url": "string" } ],
   "next_action": "string",
   "identifier_note": "string (phone vs email explanation)",
-  "report_markdown": "string",
+  "source": "live|import|demo",
+  "report_markdown": "string (only if requested; requested by default)",
+  "report_html": "string (only if requested)",
+  "report_files": { "html": { "mime_type": "text/html; charset=utf-8", "extension": ".html" } },
   "disclaimer": "Heuristic prototype. Discovery may be incomplete. This report does not guarantee that the identifier is safe to abandon."
 }
 ```
@@ -315,24 +328,29 @@ senders were folded into an existing account (catalog aliases, several names on 
 Accounts are always returned in `priority_rank` order: unresolved by score (so critical before high), then
 resolved. The page never re-sorts.
 
-### HTTP API (Phase 3)
+### HTTP API (Phase 4)
 
 | Endpoint | Auth | Body | Response |
 |---|---|---|---|
 | `POST /api/inbox` | session (10 / 10 min / IP) | `{app_password, scenario?, deadline?}` | `{analysis_id, scanned, kept, dropped_self_sent, verification, breach_check, analysis}` — no raw headers |
 | `GET /api/breaches` | session (20 / 10 min / IP) | — | `{email, breaches, breach_check, analysis_id, analysis}`; 503 with `analysis: null` when the key is missing |
-| `POST /api/analyze` | none (20 / 10 min / IP) | `{identifier_type, identifier?, scenario?, deadline?, synthetic, evidence:[{source, sender, text, date, has_code}]}` | `{analysis_id, owner_secret, dropped_self_sent: null, analysis}` |
+| `POST /api/analyze` | none (20 / 10 min / IP); `synthetic: true` → 400 (Phase 4) | `{identifier_type, identifier?, scenario?, deadline?, synthetic, evidence:[{source, sender, text, date, has_code}]}` | `{analysis_id, owner_secret, dropped_self_sent: null, analysis}` |
 | `PUT /api/analysis/{id}/states` | session (live) or `X-Analysis-Secret` (import/demo); 120 / 10 min / IP | `{user_states}` (replaces the map) | `{analysis_id, analysis}`; 404 for unknown, expired or wrong-owner ids |
+| `GET /api/analysis/{id}/report?format=markdown\|html` | same owner rules as `…/states`; 30 / 10 min / IP | — | the engine's report as an attachment: `Content-Type` from the engine, `Content-Disposition: attachment; filename="MoveOut-report-YYYY-MM-DD.md\|.html"` (demo: `SYNTHETIC-MoveOut-demo-report-…`), `no-store`; invalid format → 400; re-runs the engine on stored evidence |
+| `POST /api/demo/start` | none (30 / 10 min / IP) | `{dataset: "email"\|"phone", scenario?, deadline?}` | `{analysis_id, owner_secret, dataset, dropped_self_sent, analysis}` — kind `demo`, `synthetic: true`, `verification: "none"`, `breach_check: "not_checked"` |
+| `POST /api/demo/{id}/breaches` | `X-Analysis-Secret` of a demo analysis (30 / 10 min / IP); any other kind → 404; phone demo → 400 | — | `{breaches, breach_check: "checked", analysis_id, dropped_self_sent, analysis}` from `demo/demo_breaches.json` |
 | `PUT /api/analysis/{id}/settings` | same owner rules as `…/states`; 60 / 10 min / IP | `{scenario, deadline}` | `{analysis_id, analysis}` — re-runs the engine on stored evidence, never rescans |
 | `POST /api/plan` | none (60 / 10 min / IP) | `{identifier_type, scenario?, deadline?}` | `{scenario, deadline, days_remaining, identifier_note, next_action}` (engine run with empty evidence) |
-| `GET /api/config` | none | — | `{dev, breaches, inbox_limit, verification, engine: {available, version}}` |
+| `GET /api/config` | none | — | `{dev, breaches, inbox_limit, verification, demo_default, engine: {available, version}}` |
 
-All request bodies use Pydantic models with `extra="forbid"`. `today` is the server's local date. Default
+All request bodies use Pydantic models with `extra="forbid"` (including `/api/start` and `/api/verify` since Phase 4). `today` is the server's local date. Default
 scenario: `closing_email` (email) / `phone_change` (phone); default deadline `null`. A scenario that does not fit the
 identifier type → 400 "The scenario X does not apply to …" (the engine rejects it too). 422 bodies name the field and
 rule only and never echo the submitted value. Every account `url` passes `safe_url` (https, a hostname, no
 credentials, no quotes, angle brackets, spaces or backslashes) or is replaced by `""`.
-`dropped_self_sent` is a server count for live scans only (`null` for imports and demo).
+`dropped_self_sent` is a server count for live scans and demo analyses (`null` for imports: the browser drops
+self-sent items before upload). Python only selects the report format and sets `source`; the engine writes every
+word of the report.
 
 Bump `schema_version` for any breaking change and update both sides plus tests in the same commit.
 
@@ -349,6 +367,17 @@ Bump `schema_version` for any breaking change and update both sides plus tests i
   No exception may escape `main()`.
 - No network, no file writes, no reading anything except `config/` and stdin.
 - Deterministic: "today" comes from the request, never the system clock.
+- Reports (Phase 4): Markdown and HTML carry the same information — title, synthetic banner, sensitive-information
+  warning, "This report does not include the address or number being retired.", details table (date, identifier
+  type, scenario label, retirement date / days, data source, verification wording, breach check), summary with counts
+  line, risk distribution, Needs action (priority order, strongest factor), Resolved, account details appendix (six
+  factors, evidence summary, how, site as plain text), method with weights and thresholds **read from the loaded
+  config**, limitations and disclaimer. Verification wording: `email_otp` "Inbox access verified by email code"
+  (an emailed code shows inbox access, not legal ownership); `simulated` "Simulated verification — ownership not
+  proven"; `none` + import "Imported file — ownership not verified"; `none` + demo "Demo — no verification (synthetic
+  data)". HTML: one self-contained file, inline `<style>` only, no scripts, links or external resources, every dynamic
+  string through `HtmlReport::escape` (also non-ASCII → entities), A4 print layout, repeated footer. Markdown:
+  `MarkdownReport::escape` handles `| \` [ ] * _ < >` and newlines.
 
 ### Classes (must exist; keep docs/uml.md and docs/oop-mapping.md in sync)
 
@@ -369,7 +398,8 @@ Bump `schema_version` for any breaking change and update both sides plus tests i
 | analysis | `MigrationPlanner` | priority order; **overloads** `daysRemaining(const Date&, const Date&)` and `daysRemaining(const std::string&, const std::string&)`; weekly pace |
 | analysis | `ProgressAnalyzer` | counts, unresolved critical/high, progress % |
 | analysis | `RecommendationEngine` | per-account and overall next action, by scenario and identifier type |
-| report | `ReportGenerator` (abstract) → `JsonReport`, `MarkdownReport` | `generate(const AnalysisResult&)` |
+| report | `ReportGenerator` (abstract) → `JsonReport`, `MarkdownReport`, `HtmlReport` | pure virtual `generate(const AnalysisResult&)`, `format()`, `fileExtension()`, `mimeType()`; shared wording in `moveout::report` (`report_generator.cpp`) |
+| report | `ReportFactory` | `create(format)` → `std::unique_ptr<ReportGenerator>` (throws `ValidationError` for unknown formats), `formats()`; used by `JsonReport::build` and the CLI `--format` |
 | app | `Engine` | facade: validate → discover → score → plan → report |
 | app | `EngineSession` | RAII; destructor writes one line to stderr: duration + account count (nothing personal) |
 | errors | `EngineError : std::runtime_error` → `ValidationError`, `ConfigError` | exit codes 2 and 3 |
@@ -499,6 +529,9 @@ Discovery (as implemented, approved changes D5/D6):
 
 Keep the yellow/black/white identity. Fonts: "Hanken Grotesk" only if installed locally, then system fonts; nothing
 is downloaded, so the page renders offline.
+Phase 4 CSP: `style-src 'self'` (no `'unsafe-inline'`; this supersedes the CSP string quoted in section 11). Served
+pages therefore contain no `style=` attributes or `<style>` blocks; dynamic widths are set through the CSSOM
+(`element.style.width`), which CSP allows. Downloaded HTML reports are files, not served pages, and keep inline style.
 
 - Controls in this order: identifier type, identifier, scenario (only those that fit the type; defaults
   closing_email / phone_change), date. The countdown works before a scan (`POST /api/plan`) and after it
@@ -528,21 +561,44 @@ is downloaded, so the page renders offline.
 - Total line: "N potential accounts found — based on the messages scanned; some accounts may be missing."
   Confidence labels: Possible account / Seen in a data breach / You confirmed you use it / You confirmed it relies on
   this address, each with a one-line meaning.
-- Badges: green "Ownership verified (email code)" or amber "Simulated verification — ownership not proven
-  (development mode)"; after a scan "Mailbox access: used once for this scan, not stored".
+- Badges: green "Inbox access verified (email code)" (Phase 4: never "ownership verified") or amber "Simulated
+  verification — ownership not proven (development mode)"; after a scan "Mailbox access: used once for this scan, not
+  stored"; in demo mode a neutral "Demo — no verification".
+- Verification hint under the email field, chosen from `/api/config` → `verification`: simulated "Development mode:
+  no email is sent. The 6-digit code is printed in the server terminal on this computer. This simulates verification
+  and does not prove that you own the address."; email_otp "We email a 6-digit code to this address. Entering it shows
+  that you can read its inbox. Results appear only in this browser session."
+- Confidence label "You confirmed it relies on this number" for phones (reports use the same wording).
 - "Synthetic demo data" banner whenever demo data is shown; real and demo results are never mixed.
-- Report: download Markdown; open printable HTML. Sections: summary, unresolved (by priority), resolved,
-  methodology + disclaimer. No guarantee of safety.
+- "Download report" under the summary: "HTML (print to PDF)" and "Markdown", disabled until an analysis exists;
+  `fetch` with the owner header (session for live, `X-Analysis-Secret` otherwise) → `Blob` → object URL →
+  `<a download>`; never a token or secret in a URL. Hint: "Open the HTML file in your browser and choose Print → Save
+  as PDF." No guarantee of safety.
 - Status and toggle changes call `PUT /api/analysis/{id}/states` with the **complete** map (it replaces); the engine
   recomputes plan and progress on stored evidence. Scenario/date changes call `PUT …/settings`.
 
 ## 13. Offline demo mode
 
-- `DEMO_MODE=1` in `.env` or a "Try the demo" button. No network, SMTP, IMAP, HIBP or AI needed.
-- Demo email flow: code verification is simulated (labelled), "Scan inbox" reads `demo/synthetic_email.json`,
-  "Check breaches" reads `demo/synthetic_breaches.json`. Phone flow: `demo/synthetic_sms.xml`.
-- Synthetic data uses invented people and `example.org` addresses; real company names only as senders.
-- Demo responses go through the same engine path as live data.
+- Datasets (one source of truth, server side, committed): `demo/demo_inbox.json` (120 email headers for the invented
+  person Alex Demo, `alex.demo@example.org`), `demo/demo_sms.json` (43 texts; the former page `SAMPLE` moved here),
+  `demo/demo_breaches.json` (3 HIBP-shaped records of catalog services, one with passwords), `demo/demo_request.json`
+  (valid engine request, fixed `today`, for the CLI), `demo/README.md`. Records carry `days_ago`; dates are
+  `today − days_ago` at load time. Codes are realistic digits and are masked by the normal sanitiser.
+- `POST /api/demo/start` loads a dataset and runs it through the same sanitiser functions (`sanitize_email_header`,
+  `sanitize_import_item`, `sanitize_breach`) and the same engine path as real data; `POST /api/demo/{id}/breaches`
+  adds the synthetic breaches (email demo only). `backend/demo.py` reads only `demo/`.
+- **Separation (enforced and tested):** `/api/analyze` rejects `synthetic: true`; demo endpoints accept no client
+  evidence and never use the session, IMAP or HIBP; demo and real analyses never share evidence, owners or storage keys
+  (`moveout:demo:<dataset>` vs `moveout:v2:<hash>`); demo responses, reports (`source: demo`, banner) and filenames
+  (`SYNTHETIC-…`) always carry the synthetic marking.
+- Page: "Try the demo (synthetic data)" with a dataset choice (Email inbox / Phone SMS); in demo mode a striped banner
+  "DEMO MODE — synthetic data, not a real scan" with "Exit demo", verification, live-scan and import controls hidden,
+  "Check breaches (synthetic)", badge "Demo — no verification". Exit keeps demo progress in its own namespace.
+- `MOVEOUT_DEMO=1` (environment or `.env`) → `/api/config` `demo_default: true` → the page opens the email demo.
+  `tools\start_demo.ps1` sets it, binds to 127.0.0.1 and starts uvicorn. No network, SMTP, IMAP, HIBP or AI needed.
+- Levels: the email demo shows Critical, High and Medium; after "Check breaches (synthetic)" all four levels including
+  Low (the risk rules make Low impossible while breach history is unknown: minimum 31). Expected totals are pinned
+  in `tests/test_demo.py` (fixed `today`).
 
 ## 14. AI integration (optional, Phase 6 only)
 

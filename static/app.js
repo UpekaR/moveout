@@ -39,6 +39,11 @@ const CONFIDENCE = {
   confirmed_active: ['You confirmed you use it', 'You marked this account as yours.'],
   confirmed_dependency: ['You confirmed it relies on this address', 'You marked this address as used for login or recovery.'],
 };
+// Verification hint under the email field, chosen from /api/config -> verification (Phase 4 wording).
+const VER_HINT = {
+  simulated: 'Development mode: no email is sent. The 6-digit code is printed in the server terminal on this computer. This simulates verification and does not prove that you own the address.',
+  email_otp: 'We email a 6-digit code to this address. Entering it shows that you can read its inbox. Results appear only in this browser session.',
+};
 const SCENARIOS = {
   email: [['closing_email', 'Closing this email address'], ['graduation', 'Graduating (university address)'],
     ['leaving_job', 'Leaving a job (work address)'], ['moving_country', 'Moving country']],
@@ -66,6 +71,8 @@ let planInfo = null;
 let breachState = 'Not run';
 let mailboxUsed = false;
 let filter = 'all', query = '';
+let serverVerification = '';  // from /api/config
+let demoMode = false, demoDataset = 'email', demoBreachState = 'Not run';
 const expanded = new Set();
 let busyCount = 0;
 
@@ -124,7 +131,7 @@ async function keyFor(type, value) {
   if (!n) return null;
   return 'moveout:v2:' + hex(await sha256(salt() + '|' + type + '|' + n));  // salted, identifier-type-specific
 }
-const DEMO_KEY = 'moveout:demo:sample';
+const demoKey = (dataset) => 'moveout:demo:' + (dataset === 'phone' ? 'phone' : 'email');  // separate from moveout:v2:
 
 function loadStates(key) {
   if (!key) return {};
@@ -228,8 +235,15 @@ async function parseMbox(text) {
 
 /* ---------- server ---------- */
 const say = (t, kind) => { const s = $('#status'); s.textContent = t; s.classList.toggle('err', kind === 'err'); s.classList.toggle('busy', kind === 'busy'); };
+// The session token goes only to endpoints that need it: never to demo endpoints, and never with an
+// import or demo analysis (those open with their owner secret).
+function wantsToken(path) {
+  if (!token || path.startsWith('/api/demo/')) return false;
+  if (path.startsWith('/api/analysis/')) return akind === 'live';
+  return true;
+}
 async function api(path, body, method, extraHeaders) {
-  const headers = Object.assign({ 'Content-Type': 'application/json' }, token ? { Authorization: 'Bearer ' + token } : {}, extraHeaders || {});
+  const headers = Object.assign({ 'Content-Type': 'application/json' }, wantsToken(path) ? { Authorization: 'Bearer ' + token } : {}, extraHeaders || {});
   let r;
   try { r = await fetch(path, { method: method || (body ? 'POST' : 'GET'), headers, body: body ? JSON.stringify(body) : undefined }); }
   catch (e) { throw new Error('The MoveOut server is not reachable. Start it with: uvicorn backend.server:app'); }
@@ -257,14 +271,14 @@ const ownerHeaders = () => (asecret ? { 'X-Analysis-Secret': asecret } : {});
 /* ---------- analysis context ---------- */
 function clearContext(reason) {
   analysis = null; aid = ''; asecret = ''; akind = ''; storageKey = null;
-  mailboxUsed = false; breachState = 'Not run'; expanded.clear(); filter = 'all';
+  mailboxUsed = false; breachState = 'Not run'; demoBreachState = 'Not run'; expanded.clear(); filter = 'all';
   if (reason) say(reason);
   render();
 }
 async function applyAnalysis(resp, kind, secret) {
   analysis = resp.analysis; aid = resp.analysis_id; akind = kind; if (secret !== undefined) asecret = secret || '';
   analysis.dropped_self_sent = resp.dropped_self_sent;
-  if (kind === 'demo') storageKey = DEMO_KEY;
+  if (kind === 'demo') storageKey = demoKey(demoDataset);
   else if (kind === 'live') storageKey = await keyFor('email', verified);
   else storageKey = await keyFor(mode, mode === 'email' ? $('#em').value : $('#ident').value);
   // Restore saved progress for this identifier: send the complete map (PUT replaces it).
@@ -309,6 +323,13 @@ function fillScenarios() {
   sel.value = SCENARIOS[mode][0][0];
 }
 function setMode(m) {
+  if (demoMode) { startDemo(m); return; }  // in demo mode the type buttons switch the dataset
+  if (m === mode) return;
+  applyMode(m);
+  clearContext(analysis ? 'Identifier type changed: the previous results were cleared so evidence and progress never mix.' : '');
+  schedulePlan();
+}
+function applyMode(m) {
   if (m === mode) return;
   mode = m;
   $('#mEmail').setAttribute('aria-pressed', String(m === 'email'));
@@ -317,8 +338,6 @@ function setMode(m) {
   $('#emailFlow').hidden = m !== 'email'; $('#phoneFlow').hidden = m !== 'phone';
   fillScenarios();
   planInfo = null;
-  clearContext(analysis ? 'Identifier type changed: the previous results were cleared so evidence and progress never mix.' : '');
-  schedulePlan();
 }
 function identifierChanged() {
   if (analysis && akind !== 'live') clearContext('Identifier changed: the previous results were cleared so evidence and progress never mix.');
@@ -330,7 +349,9 @@ function renderVerification() {
   b.hidden = !verification;
   b.classList.toggle('sim', verification === 'simulated');
   b.textContent = verification === 'simulated' ? 'Simulated verification — ownership not proven (development mode)'
-    : verification === 'email_otp' ? 'Ownership verified (email code)' : '';
+    : verification === 'email_otp' ? 'Inbox access verified (email code)' : '';
+  if (demoMode) b.hidden = true;
+  setText('#verHint', VER_HINT[serverVerification] || '');
   $('#s3').hidden = !token;
   $('#em').disabled = !!token; $('#send').disabled = !!token;
   const domain = (verified.split('@')[1] || '').toLowerCase();
@@ -356,6 +377,7 @@ function evidenceChips(acc) {
 }
 function accountCard(acc) {
   const conf = CONFIDENCE[acc.confidence] || [acc.confidence, ''];
+  const confText = (conf[0] + '').replace(/this address$/, 'this ' + word());  // 'number' for phones, as in reports
   const open = expanded.has(acc.id);
   const detailId = 'd-' + acc.id.replace(/[^a-z0-9]/gi, '-');
   const select = h('select', { 'aria-label': 'Status of ' + acc.name, onchange: (ev) => {
@@ -366,7 +388,7 @@ function accountCard(acc) {
     h('div', {},
       h('h4', {}, h('span', { class: 'nm', text: acc.name }),
         h('span', { class: 'lvl c-' + acc.level, text: LEVEL_LABEL[acc.level] + ' · ' + acc.score + '/100' }),
-        h('span', { class: 'conf', title: conf[1], text: conf[0] + ' · ' + acc.confidence_strength + ' evidence' })),
+        h('span', { class: 'conf', title: conf[1], text: confText + ' · ' + acc.confidence_strength + ' evidence' })),
       h('div', { class: 'evs' }, evidenceChips(acc))),
     h('div', { class: 'acts' }, select,
       h('button', { class: 'more', type: 'button', 'aria-expanded': String(open), 'aria-controls': detailId,
@@ -419,7 +441,14 @@ function render() {
   renderVerification();
   renderCountdown();
   const a = analysis, s = a && a.summary;
-  $('#synthBanner').hidden = !(a && a.synthetic);
+  $('#synthBanner').hidden = !(a && a.synthetic) || demoMode;
+  $('#demoBanner').hidden = !demoMode; $('#demoBadge').hidden = !demoMode; $('#demoFlow').hidden = !demoMode;
+  $('#emailFlow').hidden = demoMode || mode !== 'email'; $('#phoneFlow').hidden = demoMode || mode !== 'phone';
+  $('#drop').hidden = demoMode; $('#demoIdent').hidden = !demoMode;
+  $('#emailIdent').hidden = demoMode || mode !== 'email'; $('#phoneIdent').hidden = demoMode || mode !== 'phone';
+  $('#demoBreach').hidden = !(demoMode && mode === 'email'); $('#demoBreachBadge').hidden = !(demoMode && mode === 'email');
+  setText('#demoBreachBadge', 'Breach check: ' + demoBreachState);
+  for (const id of ['#dlHtml', '#dlMd']) if (!$(id).dataset.busyLock) $(id).disabled = !(a && aid);
   $('#mailBadge').hidden = !mailboxUsed;
   setText('#breachBadge', 'Breach check: ' + breachState);
   $('#summary').hidden = !a;
@@ -442,7 +471,7 @@ function render() {
   } else {
     setText('#counts', '');
   }
-  setText('#persistNote', !a ? '' : storageKey === DEMO_KEY ? 'Sample progress is saved separately from real data.'
+  setText('#persistNote', !a ? '' : (storageKey || '').startsWith('moveout:demo:') ? 'Demo progress is saved separately from real data.'
     : storageKey ? 'Your statuses are saved in this browser for this identifier only.'
       : 'Progress for this import is not saved: enter the ' + word() + ' above to keep it in this browser.');
   $('#forget').hidden = !storageKey;
@@ -450,15 +479,15 @@ function render() {
 }
 
 /* ---------- actions ---------- */
-async function analyseItems(items, synthetic, label) {
+async function analyseItems(items, label) {
   const dropped = items.filter((x) => x === null).length;
   let ev = items.filter(Boolean);
   if (ev.length > 20000) ev = ev.slice(-20000);
   if (!ev.length) throw new Error('No usable messages found' + (label ? ' in ' + label : '') + '.');
   const ident = mode === 'email' ? (verified || $('#em').value.trim()) : $('#ident').value.trim();
   const j = await api('/api/analyze', { identifier_type: mode, identifier: ident || null, scenario: $('#scenario').value,
-    deadline: $('#when').value || null, synthetic, evidence: ev });
-  await applyAnalysis(j, synthetic ? 'demo' : 'import', j.owner_secret);
+    deadline: $('#when').value || null, synthetic: false, evidence: ev });
+  await applyAnalysis(j, 'import', j.owner_secret);
   return { sent: ev.length, dropped };
 }
 async function scanFile(file) {
@@ -471,37 +500,61 @@ async function scanFile(file) {
     say('Masking ' + file.name + ' in this tab…', 'busy');
     const items = isXml ? await parseSmsXml(text) : await parseMbox(text);
     say('Analysing ' + items.length.toLocaleString() + ' masked messages…', 'busy');
-    const r = await analyseItems(items, false, file.name);
+    const r = await analyseItems(items, file.name);
     say('Analysed ' + r.sent.toLocaleString() + ' masked messages' + (r.dropped ? ' (' + r.dropped + ' sent by you were skipped)' : '') + '. Digits and addresses were masked before upload.');
   });
 }
-const SAMPLE = [
-  ['Swedbank', 'Swedbank: jusu apstiprinajuma kods ir 482913. Nevienam to neizpaudiet.', 3], ['Swedbank', 'Swedbank: kods 118274 pieslegsanai internetbankai.', 41],
-  ['Citadele', 'Citadele: Your login code is 559201.', 12], ['Revolut', 'Revolut: your verification code is 774-201. Never share it.', 2], ['Revolut', 'Revolut: card payment 12.40 EUR at RIMI approved.', 5],
-  ['PayPal', 'PayPal: Your security code is 304918. It expires in 10 minutes.', 60], ['Binance', '[Binance] Verification code: 928114. Do not share it with anyone.', 120],
-  ['Smart-ID', 'Smart-ID: Your PIN reset code is 6620.', 200], ['Latvija.lv', 'Latvija.lv: eParaksts verification code 401193.', 90],
-  ['Google', 'G-583021 is your Google verification code.', 1], ['Google', 'G-110348 is your Google verification code.', 33], ['Apple', 'Your Apple Account code is: 662019. Do not share it.', 8],
-  ['Microsoft', 'Use 4419 as Microsoft account security code', 150], ['WhatsApp', 'Your WhatsApp code: 381-226. Don’t share this code with others.', 300],
-  ['Telegram', 'Telegram code: 72915. Do not give this code to anyone.', 45], ['Facebook', 'FB-48120 is your Facebook confirmation code.', 70],
-  ['Instagram', 'Use 559 102 to verify your Instagram account.', 22], ['TikTok', '[TikTok] 448210 is your verification code, valid for 5 minutes.', 15],
-  ['GitHub', 'GitHub authentication code: 302114.', 30], ['ss.lv', 'ss.lv: Jusu sludinajuma apstiprinasanas kods: 4418', 75],
-  ['Omniva', 'Omniva: sutijums gaida pakomata Akropole. Kods 551023.', 6], ['DPD', 'DPD: Your parcel arrives today 14:00-16:00. PIN 8812.', 9],
-  ['Wolt', 'Your Wolt login code is 2211', 4], ['Bolt', 'Your Bolt code: 6612. Don’t share this code.', 11], ['Bolt', 'Bolt: 20% off your next 3 rides this weekend!', 13],
-  ['airBaltic', 'airBaltic: check-in is open for BT321 RIX-AMS.', 40], ['Booking.com', 'Booking.com: your verification code is 908112.', 180],
-  ['Steam', 'Steam Guard code: 7Y2K9 for account login.', 28], ['Steam', 'Your Steam verification code is 51238.', 29], ['Discord', 'Your Discord verification code is 662910', 95],
-  ['Spotify', 'Your Spotify code is 1192', 260], ['NovaPay', 'NovaPay: your one-time code is 771203', 18], ['+37120000000', 'Sveiki! Vai rit tiekamies 18:00?', 1],
-  ['Elisa', 'Elisa: jusu rekins 9.99 EUR ir sagatavots.', 20], ['Rimi', 'Rimi: Jusu Mans Rimi atlaides sogad!', 7], ['Uber', 'Your Uber code: 4471. Never share this code.', 400],
-  ['Amazon', 'Amazon: 728194 is your one-time password. Don’t share it.', 230], ['LinkedIn', 'Your LinkedIn verification code is 551209.', 140],
-];
-async function loadSample() {
-  await run('Loading the sample data…', async () => {
-    requireCrypto();
-    if (mode !== 'phone') setMode('phone');
-    const now = new Date(); now.setHours(9, 0, 0, 0);
-    const items = [];
-    for (const [from, text, ago] of SAMPLE) { const d = new Date(now); d.setDate(d.getDate() - ago); items.push(await smsItem(from, text, d)); }
-    await analyseItems(items, true);
-    say('Analysed ' + SAMPLE.length + ' invented sample messages. Synthetic demo data — not a real scan.');
+/* ---------- demo mode: synthetic datasets live on the server (demo/), one source of truth ---------- */
+async function startDemo(dataset) {
+  await run('Loading the synthetic demo…', async () => {
+    const ds = dataset === 'phone' ? 'phone' : 'email';
+    if (analysis) clearContext();
+    demoMode = true; demoDataset = ds; $('#demoSet').value = ds;
+    applyMode(ds === 'phone' ? 'phone' : 'email');
+    const j = await api('/api/demo/start', { dataset: ds, scenario: $('#scenario').value, deadline: $('#when').value || null });
+    await applyAnalysis(j, 'demo', j.owner_secret);
+    say((ds === 'email' ? 'Demo inbox' : 'Demo SMS') + ' analysed: invented messages for an invented person. Synthetic data — not a real scan.');
+  });
+}
+async function demoBreaches() {
+  if (!demoMode || !aid) return;
+  await run('Checking the synthetic breach records…', async () => {
+    const j = await api('/api/demo/' + encodeURIComponent(aid) + '/breaches', null, 'POST', ownerHeaders());
+    demoBreachState = j.breaches.length ? plural(j.breaches.length, 'breach', 'breaches') + ' found (synthetic)' : 'No breaches found (synthetic)';
+    await applyAnalysis(j, 'demo');
+    say('Synthetic breach check done: ' + plural(j.breaches.length, 'invented breach record', 'invented breach records') + ' added.');
+  });
+}
+function exitDemo() {
+  demoMode = false;
+  clearContext('Demo closed. Demo progress stays saved separately; nothing from the demo is mixed with real data.');
+  schedulePlan();
+}
+
+/* ---------- report download: fetch with the owner header, then a Blob; no token or secret in any URL ---------- */
+async function downloadReport(fmt) {
+  if (!analysis || !aid) return;
+  await run('Preparing the report…', async () => {
+    const path = '/api/analysis/' + encodeURIComponent(aid) + '/report?format=' + (fmt === 'html' ? 'html' : 'markdown');
+    const headers = Object.assign({}, wantsToken(path) ? { Authorization: 'Bearer ' + token } : {}, ownerHeaders());
+    let r;
+    try { r = await fetch(path, { headers }); } catch (e) { throw new Error('The MoveOut server is not reachable.'); }
+    if (!r.ok) {
+      let j = {};
+      try { j = await r.json(); } catch (e) { /* empty body */ }
+      throw new Error(typeof j.detail === 'string' ? j.detail : 'Server error ' + r.status);
+    }
+    const m = /filename="([A-Za-z0-9._-]+)"/.exec(r.headers.get('Content-Disposition') || '');
+    const name = m ? m[1] : 'MoveOut-report' + (fmt === 'html' ? '.html' : '.md');
+    const url = URL.createObjectURL(await r.blob());
+    const link = document.createElement('a');
+    link.download = name;
+    link.href = url;  // a local blob: URL created above, never server or user text
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    say('Report downloaded: ' + name + (fmt === 'html' ? '. Open it in your browser and choose Print → Save as PDF.' : '.'));
   });
 }
 async function sendCode() {
@@ -522,7 +575,7 @@ async function verifyCode() {
     token = j.token; verified = j.email; verification = j.verification;
     $('#s2').hidden = true;
     render();
-    say(verification === 'simulated' ? 'Simulated verification only: this does not prove you own the address.' : 'Ownership verified. Choose how to find the places this address is used.');
+    say(verification === 'simulated' ? 'Simulated verification only: this does not prove you own the address.' : 'Inbox access verified. Choose how to find the places this address is used.');
   });
 }
 async function checkBreaches() {
@@ -562,7 +615,11 @@ $('#verify').addEventListener('click', verifyCode);
 $('#code').addEventListener('keydown', (e) => { if (e.key === 'Enter') verifyCode(); });
 $('#breach').addEventListener('click', checkBreaches);
 $('#inbox').addEventListener('click', scanInbox);
-$('#sample').addEventListener('click', loadSample);
+$('#demoBtn').addEventListener('click', () => startDemo($('#demoSet').value));
+$('#exitDemo').addEventListener('click', exitDemo);
+$('#demoBreach').addEventListener('click', demoBreaches);
+$('#dlHtml').addEventListener('click', () => downloadReport('html'));
+$('#dlMd').addEventListener('click', () => downloadReport('markdown'));
 $('#file').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) scanFile(f); e.target.value = ''; });
 const drop = $('#drop');
 ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('on'); }));
@@ -586,10 +643,16 @@ $('#copy').addEventListener('click', async () => {
 function setHints() {
   setText('#whenH', mode === 'phone' ? 'Carriers may give a disconnected number to a new customer after a period that varies by country and carrier.'
     : 'Some providers and institutions delete addresses; some may later reissue them. Either way, password resets sent there stop reaching you.');
-  setText('#dropP', mode === 'phone' ? 'Drop an SMS backup (.xml), or try the sample data.' : 'Or drop an email export (.mbox) from Google Takeout. Digits and addresses are masked in this tab before upload.');
+  setText('#dropP', mode === 'phone' ? 'Drop an SMS backup (.xml). Digits are masked in this tab before upload.' : 'Or drop an email export (.mbox) from Google Takeout. Digits and addresses are masked in this tab before upload.');
 }
 try { localStorage.removeItem('moveout-done'); } catch (e) { /* v0.1 list shared across identifiers */ }
 fillScenarios();
 render();
 schedulePlan();
+// Server mode: the verification hint and, for presentations, MOVEOUT_DEMO=1 opens the page in demo mode.
+api('/api/config').then((cfg) => {
+  serverVerification = cfg.verification || '';
+  render();
+  if (cfg.demo_default && !analysis) startDemo('email');
+}).catch(() => { /* the status line already explains a missing server on the first action */ });
 })();

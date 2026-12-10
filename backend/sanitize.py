@@ -28,7 +28,9 @@ MAX_TEXT = settings.MAX_TEXT
 MAX_SENDER_NAME = 64
 
 ALLOWED_TOP = {"schema_version", "today", "identifier", "scenario", "deadline", "breach_check",
-               "verification", "synthetic", "evidence", "user_states"}
+               "verification", "synthetic", "evidence", "user_states", "source", "reports"}
+SOURCES = {"live", "import", "demo"}
+REPORT_FORMATS = ("markdown", "html")
 ALLOWED_ITEM = {"source", "sender", "text", "date", "has_code"}
 ALLOWED_BREACH = {"source", "service_hint", "date", "classes"}
 ALLOWED_STATE = {"status", "confirmed_active", "confirmed_dependency"}
@@ -375,7 +377,8 @@ def _clean_states(user_states: dict | None) -> dict:
 def build_engine_request(*, today: str, identifier_type: str, provider: str, scenario: str,
                          deadline: str | None, breach_check: str, verification: str, synthetic: bool,
                          evidence: list, breach_evidence: list | None = None,
-                         user_states: dict | None = None) -> dict:
+                         user_states: dict | None = None, source: str | None = None,
+                         reports: list | None = None) -> dict:
     """Assembles an engine request from items that are ALREADY sanitised (they come from the
     sanitize_* functions above, usually via the analysis store). Items are copied with exactly the allowed
     keys; nothing is sanitised a second time, so stream keys and account ids stay stable across status
@@ -388,7 +391,7 @@ def build_engine_request(*, today: str, identifier_type: str, provider: str, sce
         for ev in breach_evidence or []:
             if ev.get("source") == "breach":
                 items.append({k: ev.get(k) for k in ("source", "service_hint", "date", "classes")})
-    return {
+    req = {
         "schema_version": 1,
         "today": today,
         "identifier": {"type": identifier_type, "provider": provider},
@@ -400,6 +403,11 @@ def build_engine_request(*, today: str, identifier_type: str, provider: str, sce
         "evidence": items[:settings.MAX_EVIDENCE_ITEMS],
         "user_states": _clean_states(user_states),
     }
+    if source is not None:
+        req["source"] = source
+    if reports is not None:
+        req["reports"] = list(reports)
+    return req
 
 
 # ---------------------------------------------------------------- guard
@@ -436,6 +444,11 @@ def assert_engine_safe(request: dict, identifier: str | None = None) -> None:
     if request.get("scenario") not in SCENARIOS or request.get("breach_check") not in BREACH_STATES \
             or request.get("verification") not in VERIFICATIONS:
         raise PrivacyViolation("enum value not allowed")
+    if "source" in request and request["source"] not in SOURCES:
+        raise PrivacyViolation("source value not allowed")
+    reports = request.get("reports", [])
+    if not isinstance(reports, list) or any(r not in REPORT_FORMATS for r in reports):
+        raise PrivacyViolation("reports value not allowed")
     _check_date(request.get("today"), "today", nullable=False)
     _check_date(request.get("deadline"), "deadline", nullable=True)
     pats = _identifier_patterns(identifier)

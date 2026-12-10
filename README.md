@@ -15,7 +15,7 @@ Find every place your email address (or phone number) is used **before** you los
 - Code: 6 digits, stored only as an HMAC hash, valid for 10 minutes, burned after 5 wrong tries, single use.
 - Rate limits: 1 code per 30 s and 3 per 10 min per address; per-device limits on sending and verifying.
 - After verifying, a random session token is valid for 30 minutes.
-- **Scans always use the address stored in the session, never one sent by the browser**, so you can only scan an address you proved you own.
+- **Scans always use the address stored in the session, never one sent by the browser**, so you can only scan an address whose inbox you showed you can read. The emailed code shows inbox access, not legal ownership; in development mode (no SMTP) verification is only simulated and proves nothing.
 - The inbox scan logs in as that same verified address, downloads headers only (no message bodies) and does not keep the app password.
 - Nothing is written to disk. Codes, sessions and limits live in memory and disappear when the server stops.
 
@@ -55,7 +55,7 @@ For Gmail, the person scanning their inbox needs their **own** app password (2-s
 ## Demo script
 
 1. Switch to **Email address**, type your address and click **Send code**.
-2. Show the email arriving, enter the code. The panel turns green: *Verified*.
+2. Show the email arriving, enter the code. The badge turns green: *Inbox access verified (email code)*.
 3. Click **Check data breaches**, then **Scan inbox**. The dashboard fills with the places your address is used, ranked by risk.
 4. Tick a few accounts as moved and watch the progress bars.
 5. Switch to **Phone number** and click **Load sample data** to show the SMS side.

@@ -69,7 +69,8 @@ def test_page_wording():
     for label in ("Possible account", "Seen in a data breach", "You confirmed you use it",
                   "You confirmed it relies on this address"):
         assert label in JS
-    assert "Ownership verified (email code)" in JS
+    assert "Inbox access verified (email code)" in JS
+    assert "Ownership verified" not in JS + HTML  # an emailed code shows inbox access, not legal ownership
     assert "Simulated verification — ownership not proven (development mode)" in JS
     assert "Mailbox access: used once for this scan, not stored" in HTML
 
@@ -95,3 +96,52 @@ def test_university_only_in_graduation_engine_wording():
     for line in (HTML + JS).splitlines():  # the page names it only in the graduation option label
         if "university" in line.lower():
             assert "graduation" in line.lower(), line
+
+
+OLD_HINT = "We email a 6-digit code. Only the owner of the address can see results."
+SIMULATED_HINT = ("Development mode: no email is sent. The 6-digit code is printed in the server terminal on this "
+                  "computer. This simulates verification and does not prove that you own the address.")
+OTP_HINT = ("We email a 6-digit code to this address. Entering it shows that you can read its inbox. Results appear "
+            "only in this browser session.")
+
+
+def test_old_verification_sentence_gone_and_both_hints_present():
+    for name in ("index.html", "app.js", "app.css"):
+        assert "Only the owner of the address can see results" not in (ROOT / "static" / name).read_text(encoding="utf-8")
+    assert OLD_HINT not in (ROOT / "README.md").read_text(encoding="utf-8")
+    assert SIMULATED_HINT in JS and OTP_HINT in JS
+    assert 'id="verHint"' in HTML
+    assert "VER_HINT[serverVerification]" in JS  # chosen from /api/config -> verification
+
+
+def test_server_reports_the_mode_the_hint_depends_on(client, monkeypatch):
+    from backend import server
+    assert client.get("/api/config").json()["verification"] == "simulated"
+    monkeypatch.setattr(server, "DEV", False)
+    assert client.get("/api/config").json()["verification"] == "email_otp"
+
+
+def test_report_verification_wordings(client, rec, monkeypatch):
+    from backend import server
+    imp = client.post("/api/analyze", json={"identifier_type": "email", "synthetic": False, "evidence": EVIDENCE}).json()
+    md = client.get(f"/api/analysis/{imp['analysis_id']}/report", headers={"X-Analysis-Secret": imp["owner_secret"]}).text
+    assert "| Verification | Imported file — ownership not verified |" in md
+    d = client.post("/api/demo/start", json={"dataset": "email"}).json()
+    md = client.get(f"/api/analysis/{d['analysis_id']}/report", headers={"X-Analysis-Secret": d["owner_secret"]}).text
+    assert "| Verification | Demo — no verification (synthetic data) |" in md
+    auth = verify(client, rec)
+    live = client.post("/api/inbox", json={"app_password": "x"}, headers=auth).json()
+    md = client.get(f"/api/analysis/{live['analysis_id']}/report", headers=auth).text
+    assert "| Verification | Simulated verification — ownership not proven |" in md
+    monkeypatch.setattr(server, "DEV", False)
+    auth = verify(client, rec, "other.person@gmail.com")
+    live = client.post("/api/inbox", json={"app_password": "x"}, headers=auth).json()
+    md = client.get(f"/api/analysis/{live['analysis_id']}/report", headers=auth).text
+    assert "| Verification | Inbox access verified by email code |" in md
+
+
+def test_demo_mode_wording_in_page():
+    assert "DEMO MODE — synthetic data, not a real scan" in HTML
+    assert "Try the demo (synthetic data)" in HTML and "Exit demo" in HTML
+    assert "Check breaches (synthetic)" in HTML and "Demo — no verification" in HTML
+    assert "HTML (print to PDF)" in HTML and "Open the HTML file in your browser and choose Print → Save as PDF." in HTML

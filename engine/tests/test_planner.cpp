@@ -56,7 +56,7 @@ TEST_CASE(planner_null_and_passed_deadline) {
     th::json res = th::engine().run(req);
     CHECK(res["summary"]["days_remaining"].is_null());
     CHECK(res["summary"]["pace_per_week"].is_null());
-    CHECK(res["report_markdown"].get<std::string>().find("Deadline: not set") != std::string::npos);
+    CHECK(res["report_markdown"].get<std::string>().find("| Retirement date | No date set |") != std::string::npos);
 
     req["deadline"] = th::daysBefore(5);
     res = th::engine().run(req);

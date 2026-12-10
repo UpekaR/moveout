@@ -18,9 +18,16 @@
     <div class="badges" aria-live="polite">
       <span class="pill" id="pill">Analysed on this computer · only your migration progress is saved, in this browser</span>
       <span class="badge" id="verBadge" hidden></span>
+      <span class="badge neutral" id="demoBadge" hidden>Demo — no verification</span>
     </div>
   </div>
-  <div class="wrap"><p class="synth" id="synthBanner" hidden>Synthetic demo data — not a real scan</p></div>
+  <div class="wrap">
+    <div class="demo-banner" id="demoBanner" hidden>
+      <span>DEMO MODE — synthetic data, not a real scan</span>
+      <button class="btn" type="button" id="exitDemo">Exit demo</button>
+    </div>
+    <p class="synth" id="synthBanner" hidden>Synthetic demo data — not a real scan</p>
+  </div>
 </header>
 
 <main class="band">
@@ -52,7 +59,19 @@
         <label class="lbl" for="when">Stops working on</label>
         <input id="when" type="date">
       </div>
+      <div class="ctl" id="demoIdent" hidden>
+        <span class="lbl">Demo identity</span>
+        <p class="demo-id">Alex Demo — an invented person</p>
+      </div>
       <p class="hint wide" id="whenH"></p>
+      <div class="demo-start wide">
+        <label class="lbl" for="demoSet">Demo dataset</label>
+        <select id="demoSet">
+          <option value="email">Email inbox (120 invented emails)</option>
+          <option value="phone">Phone SMS (43 invented texts)</option>
+        </select>
+        <button class="btn demo" type="button" id="demoBtn">Try the demo (synthetic data)</button>
+      </div>
     </div>
     <div class="count" aria-live="polite">
       <small>Days left</small>
@@ -65,9 +84,9 @@
   <section class="panel" aria-label="Find the places it is used">
     <div id="emailFlow">
       <div class="step">
-        <span class="lbl">1. Prove the address is yours</span>
+        <span class="lbl">1. Confirm you can read this inbox</span>
         <div class="inrow"><button class="btn pri" id="send" type="button">Send code</button></div>
-        <p class="hint">We email a 6-digit code. Only the owner of the address can see results.</p>
+        <p class="hint" id="verHint"></p>
       </div>
       <div class="step" id="s2" hidden>
         <label class="lbl" for="code">2. Code from your inbox</label>
@@ -90,10 +109,17 @@
     <div id="phoneFlow" hidden>
       <p class="hint big">Phone numbers can't be scanned directly. Export your texts with an SMS backup app (on Android, “SMS Backup &amp; Restore” makes an .xml file) and drop the file below. Digits are masked in this tab before analysis.</p>
     </div>
+    <div id="demoFlow" hidden>
+      <span class="lbl">Synthetic demo</span>
+      <p class="hint">Invented messages for an invented person go through the same masking and the same engine as real data. Nothing here comes from a real mailbox, a code check or a breach service.</p>
+      <div class="row">
+        <button class="btn" id="demoBreach" type="button">Check breaches (synthetic)</button>
+        <span class="badge neutral" id="demoBreachBadge">Breach check: Not run</span>
+      </div>
+    </div>
     <div class="drop" id="drop">
       <p id="dropP"></p>
       <div class="row center">
-        <button class="btn pri" type="button" id="sample">Try the sample data</button>
         <label class="btn" for="file">Choose file</label>
         <input id="file" type="file" accept=".xml,.mbox,.txt,.eml" hidden>
       </div>
@@ -108,6 +134,14 @@
     <div class="dist" id="dist" role="img" aria-label="Risk distribution"></div>
     <div class="legend" id="legend"></div>
     <p class="next" id="next"></p>
+    <div class="reports" aria-label="Download report">
+      <span class="lbl">Download report</span>
+      <div class="row">
+        <button class="btn pri" type="button" id="dlHtml" disabled>HTML (print to PDF)</button>
+        <button class="btn" type="button" id="dlMd" disabled>Markdown</button>
+      </div>
+      <p class="hint">Open the HTML file in your browser and choose Print → Save as PDF. Reports contain potentially sensitive account information: store them securely.</p>
+    </div>
   </section>
 
   <!-- Account list -->
@@ -126,7 +160,7 @@
     <div id="needs"></div>
     <h3 class="sect" id="resolvedH" hidden>Resolved</h3>
     <div id="resolved"></div>
-    <p class="empty" id="empty">No accounts yet. Choose what you are leaving, then scan or try the sample data.</p>
+    <p class="empty" id="empty">No accounts yet. Choose what you are leaving, then scan, import a file or try the demo.</p>
   </section>
 </div>
 </main>

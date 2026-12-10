@@ -37,7 +37,8 @@ def test_no_inline_script_or_handlers_in_html():
     assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", HTML)
     assert not re.search(r"\son[a-z]+\s*=", HTML, re.IGNORECASE)
     assert "javascript:" not in HTML.lower()
-    assert "style=" not in HTML
+    assert "style=" not in HTML and "<style" not in HTML  # required by CSP style-src 'self'
+    assert "setAttribute('style'" not in JS and "cssText" not in JS  # dynamic widths only through the CSSOM
 
 
 def test_events_wired_with_addEventListener():

@@ -11,7 +11,11 @@ class JsonReport : public ReportGenerator {
 public:
     std::string generate(const AnalysisResult& result) const override;  // compact, ASCII-only JSON text
     std::string format() const override;
+    std::string fileExtension() const override;
+    std::string mimeType() const override;
 
+    // The response object; embeds report_markdown / report_html for the formats in result.meta.reports,
+    // each produced through ReportFactory and a ReportGenerator base pointer.
     nlohmann::json build(const AnalysisResult& result) const;
 };
 

@@ -11,7 +11,8 @@ from backend import server, settings
 def headers_ok(r):
     csp = r.headers["content-security-policy"]
     assert "default-src 'self'" in csp and "script-src 'self'" in csp and "frame-ancestors 'none'" in csp
-    assert "unsafe-eval" not in csp and "script-src 'self' 'unsafe-inline'" not in csp
+    assert "unsafe-eval" not in csp and "unsafe-inline" not in csp  # Phase 4: styles tightened too
+    assert "style-src 'self';" in csp
     assert r.headers["x-content-type-options"] == "nosniff"
     assert r.headers["referrer-policy"] == "no-referrer"
     assert r.headers["x-frame-options"] == "DENY"
@@ -89,3 +90,26 @@ def test_validation_errors_do_not_echo_input(client):
     assert r.status_code == 422 and secret not in r.text and "victim" not in r.text
     r = client.post("/api/analyze", json={"identifier_type": secret, "synthetic": False, "evidence": []})
     assert r.status_code == 422 and secret not in r.text
+
+
+def test_start_and_verify_bodies_forbid_extra_fields(client):
+    r = client.post("/api/start", json={"email": "me@gmail.com", "imap_host": "evil.example"})
+    assert r.status_code == 422 and "evil" not in r.text
+    r = client.post("/api/verify", json={"email": "me@gmail.com", "code": "123456", "token": "x"})
+    assert r.status_code == 422
+
+
+def test_secret_warning_appears_once_through_logging_only(monkeypatch, caplog, capsys):
+    import asyncio
+    monkeypatch.setattr(settings, "SECRET_FROM_ENV", False)
+    monkeypatch.setattr(server, "DEV", False)
+
+    async def run_lifespan():
+        async with server.lifespan(server.app):
+            pass
+
+    with caplog.at_level("WARNING", logger="moveout.server"):
+        asyncio.run(run_lifespan())
+    hits = [r for r in caplog.records if "MOVEOUT_SECRET not set" in r.getMessage()]
+    assert len(hits) == 1
+    assert "MOVEOUT_SECRET" not in capsys.readouterr().out  # no extra print

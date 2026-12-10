@@ -52,6 +52,8 @@ public:
     ~CountingReport() override { ++g_destroyed; }
     std::string generate(const AnalysisResult&) const override { return "probe"; }
     std::string format() const override { return "probe"; }
+    std::string fileExtension() const override { return ".probe"; }
+    std::string mimeType() const override { return "text/plain"; }
 };
 }  // namespace
 

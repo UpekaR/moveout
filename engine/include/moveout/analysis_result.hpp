@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "moveout/account.hpp"
@@ -44,11 +45,22 @@ struct RequestMeta {
     std::string breachCheck;
     std::string verification;
     bool synthetic = false;
+    std::string source = "import";            // "live" | "import" | "demo" (Phase 4, set by Python)
+    std::vector<std::string> reports{"markdown"};  // report texts to embed in the JSON response
+};
+
+// Method values as loaded from config/risk_weights.json, so reports describe the model actually used.
+struct MethodInfo {
+    std::vector<std::pair<std::string, int>> weights;  // factor name -> weight, in factor order
+    int critical = 70;
+    int high = 50;
+    int medium = 30;
 };
 
 // Everything the reports need. Produced by Engine, consumed by ReportGenerator subclasses.
 struct AnalysisResult {
     RequestMeta meta;
+    MethodInfo method;
     std::vector<AssessedAccount> accounts;  // in priority order
     Summary summary;
     std::string nextAction;

@@ -7,18 +7,24 @@ SAMPLE = [{"source": "sms", "sender": "NovaPay", "text": "Your code ••••
 
 
 def test_synthetic_import_and_live_scan_stay_separate(client, rec):
-    demo = client.post("/api/analyze", json={"identifier_type": "phone", "synthetic": True, "evidence": SAMPLE}).json()
+    # Phase 4: synthetic data comes only from the demo endpoint; a client cannot label its own evidence synthetic
+    assert client.post("/api/analyze", json={"identifier_type": "phone", "synthetic": True,
+                                             "evidence": SAMPLE}).status_code == 400
+    demo = client.post("/api/demo/start", json={"dataset": "phone"}).json()
     assert demo["analysis"]["synthetic"] is True
     auth = verify(client, rec)
     live = client.post("/api/inbox", json={"app_password": "x"}, headers=auth).json()
     assert live["analysis_id"] != demo["analysis_id"]
     assert live["analysis"]["synthetic"] is False
     assert "u:sms:novapay" not in {a["id"] for a in live["analysis"]["accounts"]}
-    assert "revolut" not in {a["id"] for a in demo["analysis"]["accounts"]}
+    assert "u:sms:novapay" in {a["id"] for a in demo["analysis"]["accounts"]}
+    assert "spotify" in {a["id"] for a in live["analysis"]["accounts"]}
     a = next(x for x in server.STORE._items.values() if x.id == demo["analysis_id"])
     assert (a.kind, a.synthetic) == ("demo", True)
     b = next(x for x in server.STORE._items.values() if x.id == live["analysis_id"])
     assert (b.kind, b.synthetic) == ("live", False)
+    assert a.owner != b.owner
+    assert not any(item in b.email_evidence for item in a.email_evidence)
 
 
 def test_import_is_not_synthetic_unless_requested(client):

@@ -17,7 +17,7 @@ log = logging.getLogger("moveout.engine")
 
 REQUIRED_KEYS = ("schema_version", "today", "scenario", "deadline", "identifier_type", "breach_check",
                  "verification", "synthetic", "summary", "accounts", "next_action", "identifier_note",
-                 "report_markdown", "disclaimer")
+                 "disclaimer")
 
 BUILD_HINT = "The analysis engine is not built. Run engine\\build.bat."
 
@@ -101,6 +101,9 @@ class EngineClient:
         if proc.returncode == 0:
             if not isinstance(data, dict) or data.get("schema_version") != 1 \
                     or any(k not in data for k in REQUIRED_KEYS):
+                raise EngineFailure("Analysis failed.")
+            wanted = request.get("reports", ["markdown"])  # the engine's default when the field is absent
+            if any("report_" + f not in data for f in wanted):
                 raise EngineFailure("Analysis failed.")
             return data
         if proc.returncode == 2:

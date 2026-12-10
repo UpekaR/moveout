@@ -1,0 +1,887 @@
+{
+ "schema_version": 1,
+ "today": "2026-12-10",
+ "identifier": {
+  "type": "email",
+  "provider": "other"
+ },
+ "scenario": "closing_email",
+ "deadline": "2027-01-31",
+ "breach_check": "checked",
+ "verification": "none",
+ "synthetic": true,
+ "evidence": [
+  {
+   "source": "email",
+   "sender": "Revolut <revolut.com>",
+   "text": "Your Revolut verification code is \u2022\u2022\u2022\u2022\u2022\u2022",
+   "date": "2026-12-07",
+   "has_code": true
+  },
+  {
+   "source": "email",
+   "sender": "Revolut <revolut.com>",
+   "text": "Your Revolut verification code is \u2022\u2022\u2022\u2022\u2022\u2022",
+   "date": "2026-11-23",
+   "has_code": true
+  },
+  {
+   "source": "email",
+   "sender": "Revolut <revolut.com>",
+   "text": "Your Revolut verification code is \u2022\u2022\u2022\u2022\u2022\u2022",
+   "date": "2026-10-30",
+   "has_code": true
+  },
+  {
+   "source": "email",
+   "sender": "Revolut <revolut.com>",
+   "text": "Your Revolut verification code is \u2022\u2022\u2022\u2022\u2022\u2022",
+   "date": "2026-09-06",
+   "has_code": true
+  },
+  {
+   "source": "email",
+   "sender": "Revolut <revolut.com>",
+   "text": "Your monthly statement is ready",
+   "date": "2026-11-07",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Swedbank <swedbank.lv>",
+   "text": "Login code \u2022\u2022\u2022\u2022\u2022\u2022",
+   "date": "2026-11-28",
+   "has_code": true
+  },
+  {
+   "source": "email",
+   "sender": "Swedbank <swedbank.lv>",
+   "text": "Login code \u2022\u2022\u2022\u2022\u2022\u2022",
+   "date": "2026-10-01",
+   "has_code": true
+  },
+  {
+   "source": "email",
+   "sender": "Swedbank <swedbank.lv>",
+   "text": "New card terms from \u2022 January",
+   "date": "2026-10-11",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "SEB <seb.lv>",
+   "text": "Reset your Internetbanka password",
+   "date": "2026-11-11",
+   "has_code": true
+  },
+  {
+   "source": "email",
+   "sender": "SEB <seb.lv>",
+   "text": "Security notice: new device signed in",
+   "date": "2026-07-23",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "PayPal <paypal.com>",
+   "text": "Your PayPal security code: \u2022\u2022\u2022\u2022\u2022\u2022",
+   "date": "2026-12-02",
+   "has_code": true
+  },
+  {
+   "source": "email",
+   "sender": "PayPal <paypal.com>",
+   "text": "Your PayPal security code: \u2022\u2022\u2022\u2022\u2022\u2022",
+   "date": "2026-07-13",
+   "has_code": true
+  },
+  {
+   "source": "email",
+   "sender": "PayPal <intl.paypal.com>",
+   "text": "Receipt for your payment to Nordwind Shop",
+   "date": "2026-11-19",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Wise <wise.com>",
+   "text": "Welcome to Wise",
+   "date": "2025-04-09",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Google <accounts.google.com>",
+   "text": "Security alert: new sign-in on Windows",
+   "date": "2026-12-04",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Google <accounts.google.com>",
+   "text": "Your Google verification code is \u2022\u2022\u2022\u2022\u2022\u2022",
+   "date": "2026-10-27",
+   "has_code": true
+  },
+  {
+   "source": "email",
+   "sender": "YouTube <youtube.com>",
+   "text": "Weekly picks for you",
+   "date": "2026-11-25",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Apple <email.apple.com>",
+   "text": "Your receipt from Apple",
+   "date": "2026-11-21",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "<appleid.com>",
+   "text": "Your Apple ID was used to sign in to iCloud",
+   "date": "2026-11-14",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Apple <id.apple.com>",
+   "text": "Your Apple ID verification code is \u2022\u2022\u2022\u2022\u2022\u2022",
+   "date": "2026-10-19",
+   "has_code": true
+  },
+  {
+   "source": "email",
+   "sender": "person-edfzyzce <insideicloud.icloud.com>",
+   "text": "",
+   "date": "2026-09-11",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Microsoft account team <accountprotection.microsoft.com>",
+   "text": "Microsoft account security code: \u2022\u2022\u2022\u2022\u2022\u2022",
+   "date": "2026-11-03",
+   "has_code": true
+  },
+  {
+   "source": "email",
+   "sender": "Microsoft <microsoft.com>",
+   "text": "Your Microsoft Rewards digest",
+   "date": "2026-08-12",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Smart-ID <smart-id.com>",
+   "text": "Your Smart-ID account verification",
+   "date": "2026-05-24",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Latvija.lv <latvija.lv>",
+   "text": "Confirm your e-address",
+   "date": "2026-09-13",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Telegram <telegram.org>",
+   "text": "Telegram login code \u2022\u2022\u2022\u2022\u2022",
+   "date": "2026-07-03",
+   "has_code": true
+  },
+  {
+   "source": "email",
+   "sender": "GitHub <github.com>",
+   "text": "[GitHub] Please verify your device",
+   "date": "2026-11-17",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "GitHub <github.com>",
+   "text": "[GitHub] A new SSH key was added",
+   "date": "2026-06-13",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "LinkedIn <linkedin.com>",
+   "text": "You appeared in \u2022 searches this week",
+   "date": "2026-11-29",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "LinkedIn <linkedin.com>",
+   "text": "LinkedIn password reset",
+   "date": "2025-11-05",
+   "has_code": true
+  },
+  {
+   "source": "email",
+   "sender": "Facebook <facebookmail.com>",
+   "text": "Facebook confirmation code \u2022\u2022\u2022\u2022\u2022",
+   "date": "2026-03-25",
+   "has_code": true
+  },
+  {
+   "source": "email",
+   "sender": "Instagram <mail.instagram.com>",
+   "text": "Verify your Instagram account",
+   "date": "2026-02-13",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "TikTok <tiktok.com>",
+   "text": "Your TikTok weekly digest",
+   "date": "2026-10-26",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "X <x.com>",
+   "text": "Confirm your X account",
+   "date": "2025-07-08",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Amazon.de <amazon.de>",
+   "text": "Your Amazon.de order of a USB-C cable",
+   "date": "2026-11-26",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Amazon <amazon.com>",
+   "text": "Amazon password assistance",
+   "date": "2026-05-14",
+   "has_code": true
+  },
+  {
+   "source": "email",
+   "sender": "Wolt <wolt.com>",
+   "text": "Your Wolt order receipt",
+   "date": "2026-12-01",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Wolt <wolt.com>",
+   "text": "Weekend deal: free delivery",
+   "date": "2026-11-10",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Omniva <omniva.lv>",
+   "text": "Your parcel is waiting at the parcel terminal",
+   "date": "2026-11-22",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "DPD <dpd.lv>",
+   "text": "Your DPD parcel is on its way",
+   "date": "2026-10-07",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "ss.lv <ss.lv>",
+   "text": "Confirm your ss.lv account",
+   "date": "2025-01-09",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Bolt <bolt.eu>",
+   "text": "Your Bolt ride receipt",
+   "date": "2026-11-13",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Bolt <bolt.eu>",
+   "text": "Bolt special offer",
+   "date": "2026-09-26",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "airBaltic <airbaltic.com>",
+   "text": "Your booking confirmation RIX-AMS",
+   "date": "2026-08-02",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Booking.com <booking.com>",
+   "text": "Booking confirmed: Hotel Demo Amsterdam",
+   "date": "2026-08-04",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Uber <uber.com>",
+   "text": "Welcome to Uber",
+   "date": "2024-06-23",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Steam <steampowered.com>",
+   "text": "Steam Winter Sale starts now",
+   "date": "2025-10-26",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Steam <steampowered.com>",
+   "text": "Steam Summer Sale highlights",
+   "date": "2025-05-09",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Discord <discord.com>",
+   "text": "Discord newsletter: what's new",
+   "date": "2025-09-16",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Spotify <spotify.com>",
+   "text": "Welcome to Spotify Premium",
+   "date": "2024-11-10",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "NovaShop <novashop.example>",
+   "text": "Welcome to NovaShop - confirm your account",
+   "date": "2026-11-18",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "<novashop.example>",
+   "text": "Your NovaShop order has shipped",
+   "date": "2026-11-20",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "NovaShop Support <mail.novashop.example>",
+   "text": "Reset your NovaShop password",
+   "date": "2026-10-23",
+   "has_code": true
+  },
+  {
+   "source": "email",
+   "sender": "Lumen Fitness <lumenfit.example>",
+   "text": "Your Lumen Fitness login code is \u2022\u2022\u2022\u2022",
+   "date": "2026-11-05",
+   "has_code": true
+  },
+  {
+   "source": "email",
+   "sender": "Kino Rio <kinorio.example>",
+   "text": "Welcome to Kino Rio",
+   "date": "2026-07-03",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "BalticRent <balticrent.example>",
+   "text": "Verify your BalticRent account",
+   "date": "2025-11-25",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Canva <canva.com>",
+   "text": "Welcome to Canva",
+   "date": "2024-09-11",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Riga Coworking <rigacowork.example>",
+   "text": "Your account password was changed",
+   "date": "2026-09-02",
+   "has_code": true
+  },
+  {
+   "source": "email",
+   "sender": "Studio Lumen <studiolumen.example>",
+   "text": "Verify your email for Studio Lumen",
+   "date": "2026-05-19",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Parkly <parkly.example>",
+   "text": "Parkly sign-in code \u2022\u2022\u2022\u2022\u2022\u2022",
+   "date": "2026-12-06",
+   "has_code": true
+  },
+  {
+   "source": "email",
+   "sender": "Lumen Gallery <lumen-gallery.example>",
+   "text": "New exhibition opens Friday",
+   "date": "2026-11-30",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Baltic Tea House <baltictea.example>",
+   "text": "Our winter blends are here",
+   "date": "2026-10-31",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Riga Marathon <rigamarathon.example>",
+   "text": "Spring \u2022\u2022\u2022\u2022 programme",
+   "date": "2026-09-16",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "City Library <citylibrary.example>",
+   "text": "Opening hours over the holidays",
+   "date": "2026-11-24",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "<daugavarowing.example>",
+   "text": "Training schedule update",
+   "date": "2026-10-16",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "<oldtown.example>",
+   "text": "Fresh rye bread this weekend",
+   "date": "2026-12-03",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Nordic Design Weekly <nordicdesign.example>",
+   "text": "Ten chairs we loved this month",
+   "date": "2026-11-09",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Green Riga <greenriga.example>",
+   "text": "Volunteer day photos",
+   "date": "2026-09-01",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Steam Valley Farm <steamvalley.example>",
+   "text": "Spring update from the farm",
+   "date": "2026-07-23",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Bolt Bikes Riga <boltbikes.example>",
+   "text": "Summer collection preview",
+   "date": "2026-04-24",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "person-nlertybc <gmail.com>",
+   "text": "",
+   "date": "2026-12-08",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "person-nlertybc <gmail.com>",
+   "text": "",
+   "date": "2026-11-15",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "person-ekodyanu <icloud.com>",
+   "text": "",
+   "date": "2026-11-27",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "person-ekodyanu <icloud.com>",
+   "text": "",
+   "date": "2026-10-05",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "person-oogflnbz <gmail.com>",
+   "text": "",
+   "date": "2026-11-01",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "person-bcrwshbt <gmail.com>",
+   "text": "",
+   "date": "2026-10-13",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "person-hvitmafs <icloud.com>",
+   "text": "",
+   "date": "2026-09-21",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "person-zykhnbjf <gmail.com>",
+   "text": "",
+   "date": "2026-02-13",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "person-nimjvijb <gmail.com>",
+   "text": "",
+   "date": "2026-10-24",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "person-ulfujgwi <icloud.com>",
+   "text": "",
+   "date": "2026-08-20",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "person-nlertybc <gmail.com>",
+   "text": "",
+   "date": "2026-12-09",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Studio Lumen <studiolumen.example>",
+   "text": "",
+   "date": "2026-05-24",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Riga Coworking <rigacowork.example>",
+   "text": "",
+   "date": "2026-09-03",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "<workplace.example>",
+   "text": "",
+   "date": "2026-07-13",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "<workplace.example>",
+   "text": "",
+   "date": "2026-07-12",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Revolut <revolut.com>",
+   "text": "Revolut weekly digest",
+   "date": "2026-10-21",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Revolut <revolut.com>",
+   "text": "Revolut weekly digest",
+   "date": "2026-08-22",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Revolut <revolut.com>",
+   "text": "Revolut weekly digest",
+   "date": "2026-06-23",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Revolut <revolut.com>",
+   "text": "Revolut weekly digest",
+   "date": "2026-04-24",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Revolut <revolut.com>",
+   "text": "Revolut weekly digest",
+   "date": "2026-02-23",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Wolt <wolt.com>",
+   "text": "Your Wolt order receipt",
+   "date": "2026-12-05",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Wolt <wolt.com>",
+   "text": "Your Wolt order receipt",
+   "date": "2026-10-31",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Wolt <wolt.com>",
+   "text": "Your Wolt order receipt",
+   "date": "2026-09-06",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Omniva <omniva.lv>",
+   "text": "Parcel delivered",
+   "date": "2026-11-14",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Omniva <omniva.lv>",
+   "text": "Parcel delivered",
+   "date": "2026-10-10",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "LinkedIn <linkedin.com>",
+   "text": "New jobs for you",
+   "date": "2026-11-21",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "LinkedIn <linkedin.com>",
+   "text": "New jobs for you",
+   "date": "2026-10-22",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "LinkedIn <linkedin.com>",
+   "text": "New jobs for you",
+   "date": "2026-09-22",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "LinkedIn <linkedin.com>",
+   "text": "New jobs for you",
+   "date": "2026-08-23",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Google <accounts.google.com>",
+   "text": "Security alert: app password created",
+   "date": "2026-11-28",
+   "has_code": true
+  },
+  {
+   "source": "email",
+   "sender": "Google <accounts.google.com>",
+   "text": "Security alert: app password created",
+   "date": "2026-10-29",
+   "has_code": true
+  },
+  {
+   "source": "email",
+   "sender": "Amazon.de <amazon.de>",
+   "text": "Your Amazon.de order has shipped",
+   "date": "2026-09-28",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Amazon.de <amazon.de>",
+   "text": "Your Amazon.de order has shipped",
+   "date": "2026-06-30",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "GitHub <github.com>",
+   "text": "[GitHub] Your monthly digest",
+   "date": "2026-10-08",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Booking.com <booking.com>",
+   "text": "Genius deal: \u2022\u2022% off",
+   "date": "2026-06-03",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "airBaltic <airbaltic.com>",
+   "text": "Check in now for your flight",
+   "date": "2026-08-04",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Swedbank <swedbank.lv>",
+   "text": "Your monthly account statement",
+   "date": "2026-11-24",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Swedbank <swedbank.lv>",
+   "text": "Your monthly account statement",
+   "date": "2026-10-25",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Swedbank <swedbank.lv>",
+   "text": "Your monthly account statement",
+   "date": "2026-09-25",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Bolt <bolt.eu>",
+   "text": "Your Bolt ride receipt",
+   "date": "2026-11-18",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Bolt <bolt.eu>",
+   "text": "Your Bolt ride receipt",
+   "date": "2026-09-19",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "PayPal <paypal.com>",
+   "text": "You sent a payment",
+   "date": "2026-10-14",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Spotify <spotify.com>",
+   "text": "Spotify Wrapped digest",
+   "date": "2024-11-30",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "Facebook <facebookmail.com>",
+   "text": "You have \u2022 new notifications",
+   "date": "2026-03-15",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "person-nlertybc <gmail.com>",
+   "text": "",
+   "date": "2026-12-08",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "person-nimjvijb <gmail.com>",
+   "text": "",
+   "date": "2026-10-24",
+   "has_code": false
+  },
+  {
+   "source": "email",
+   "sender": "<oldtown.example>",
+   "text": "Christmas pre-orders open",
+   "date": "2026-11-20",
+   "has_code": false
+  },
+  {
+   "source": "breach",
+   "service_hint": "linkedin.com",
+   "date": "2012-05-05",
+   "classes": [
+    "Email addresses",
+    "Passwords"
+   ]
+  },
+  {
+   "source": "breach",
+   "service_hint": "facebook.com",
+   "date": "2019-08-01",
+   "classes": [
+    "Dates of birth",
+    "Email addresses",
+    "Employers",
+    "Genders",
+    "Geographic locations",
+    "Names",
+    "Phone numbers",
+    "Relationship statuses"
+   ]
+  },
+  {
+   "source": "breach",
+   "service_hint": "twitter.com",
+   "date": "2021-01-01",
+   "classes": [
+    "Email addresses",
+    "Names",
+    "Social media profiles",
+    "Usernames"
+   ]
+  }
+ ],
+ "user_states": {
+  "github": {
+   "status": "migrated",
+   "confirmed_active": false,
+   "confirmed_dependency": false
+  },
+  "spotify": {
+   "status": "closed",
+   "confirmed_active": false,
+   "confirmed_dependency": false
+  },
+  "revolut": {
+   "status": "in_progress",
+   "confirmed_active": false,
+   "confirmed_dependency": true
+  }
+ },
+ "source": "demo"
+}

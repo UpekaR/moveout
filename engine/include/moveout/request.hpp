@@ -41,6 +41,8 @@ struct Request {
     std::string breachCheck;
     std::string verification;
     bool synthetic = false;
+    std::string source;                     // "live" | "import" | "demo"; derived when absent
+    std::vector<std::string> reports;       // unique values from {"markdown", "html"}; default {"markdown"}
     std::vector<RawEvidence> evidence;
     std::map<std::string, UserState> userStates;
 };

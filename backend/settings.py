@@ -77,8 +77,12 @@ ANALYSES_TOTAL = 200
 # Rate limits per client IP: (requests, window in seconds).
 RATE_LIMITS = {
     "inbox": (10, 600), "breaches": (20, 600), "analyze": (20, 600), "plan": (60, 600),
-    "settings": (60, 600), "states": (120, 600),
+    "settings": (60, 600), "states": (120, 600), "report": (30, 600), "demo": (30, 600),
+    "demo_breaches": (30, 600),
 }
+
+# MOVEOUT_DEMO=1 (environment or .env) opens the page in demo mode, for presentations (tools/start_demo.ps1).
+DEMO_DEFAULT = os.environ.get("MOVEOUT_DEMO", "").strip() == "1"
 
 # Used only if config/services.json cannot be read (CLAUDE.md section 10). Failing closed matters here:
 # without a list, people's display names would be treated as service names.
