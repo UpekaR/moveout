@@ -8,7 +8,8 @@ If an instruction here conflicts with a request in chat, ask the user before dev
 ## 1. Project identity
 
 - **Product:** MoveOut
-- **Academic title:** MoveOut: An AI-Assisted Digital Identity Migration and Account Security Management System
+- **Academic title:** MoveOut: A Digital Identity Migration and Account Security Management System
+  (Phase 5: Phase 6 / AI is not implemented, so per 2a item 11 the title has no "AI-Assisted"; AI is future work)
 - **Tagline:** Leave your identifier. Not your security.
 - **Course:** System and Object-Oriented Programming (C++ OOP is graded)
 - **Domain:** preventive cybersecurity, digital identity lifecycle, account takeover prevention
@@ -77,7 +78,7 @@ If an instruction here conflicts with a request in chat, ask the user before dev
     Simulated mode exists only when SMTP is not configured **and** the request comes from localhost.
     The terminal line reads `[SIMULATED VERIFICATION - NOT AN OWNERSHIP CHECK] code for s***@icloud.com: 123456`.
     The UI shows an amber badge "Simulated verification — ownership not proven" instead of the green
-    "Ownership verified", every API response and the report include the `verification` value, and a test
+    "Inbox access verified (email code)" (Phase 4 wording; "ownership verified" is never used), every API response and the report include the `verification` value, and a test
     asserts both states are distinguishable.
 11. **Title.** If Phase 6 (AI) is not implemented and tested, the README and UI use
     "MoveOut: A Digital Identity Migration and Account Security Management System".
@@ -309,7 +310,7 @@ keys and account ids stay stable.
       "factors": [ { "name": "recovery_dependency", "value": 0.9, "value_hundredths": 90, "weight": 30,
                      "points": 27.0, "points_hundredths": 2700,
                      "explanation": "Login or reset codes were sent to this address: 3 messages, last on 2 Nov 2026." } ],
-      "recommendation": "string", "priority_rank": 1, "how": "string", "url": "string" } ],
+      "recommendation": "string", "priority_rank": 1, "how": "string", "how_is_generic": true, "url": "string" } ],
   "next_action": "string",
   "identifier_note": "string (phone vs email explanation)",
   "source": "live|import|demo",
@@ -321,7 +322,14 @@ keys and account ids stay stable.
 ```
 
 Account ids: catalog id; `u:<registrable domain>` for unknown email senders; `u:sms:<alphanumeric sender>` for
-unknown SMS senders; `b:<hint>` for breaches of services not in the catalog.
+unknown SMS senders; `b:<hint>` for breaches of services not in the catalog. Phase 5: a breach of an unknown site whose
+hint has a **certain** registrable domain joins an existing `u:<that domain>` account instead (exact match only; counted
+once per breach site in `merged_duplicates`); uncertain domains — not a domain, a bare public suffix, a 2-letter country
+TLD with a generic second label not in the explicit list (`shop.com.cn`), shared hosting (`*.github.io`) — stay `b:`.
+`how` (Phase 5) is the guidance for this identifier type: the catalog's `how_email` or `how_phone` when present, else
+generic text naming the service ("Sign in to <Service>, open your account or security settings, change the email
+address / phone number, then check …"); `how_is_generic` tells which. It is never empty. Catalog entries may not use the
+old `how` key (ConfigError).
 `pace_per_week` (and `days_remaining`) are `null` without a deadline (D3).
 `merged_duplicates` = for each account, distinct `(source, sender key)` streams minus one, summed — how many
 senders were folded into an existing account (catalog aliases, several names on one domain).
@@ -378,6 +386,12 @@ Bump `schema_version` for any breaking change and update both sides plus tests i
   data)". HTML: one self-contained file, inline `<style>` only, no scripts, links or external resources, every dynamic
   string through `HtmlReport::escape` (also non-ASCII → entities), A4 print layout, repeated footer. Markdown:
   `MarkdownReport::escape` handles `| \` [ ] * _ < >` and newlines.
+- Print layout (Phase 5): no `position: fixed/absolute`, no `overflow: hidden`, no `max-height` and no fixed heights on
+  content in the report CSS; the only sized element is the empty, decorative risk bar (`min-height`, `aria-hidden`, its
+  numbers repeated in the table). Page furniture in `@page` margin boxes (`@bottom-left` "MoveOut · generated <date>",
+  `@bottom-right` "Page N of M", `@top-center` synthetic marking only for synthetic reports). Every table has a
+  `<colgroup>` whose widths add up to 100 %. Guidance shows "General guidance" when `how_is_generic`. The limitations
+  section includes the indirect-identification warning (`report::kIndirect`). `tools/check_print.py` checks the PDF text.
 
 ### Classes (must exist; keep docs/uml.md and docs/oop-mapping.md in sync)
 
@@ -463,7 +477,8 @@ Discovery (as implemented, approved changes D5/D6):
    Apple); (d) distinctive keywords as whole words. SMS: the sender ID by exact name or keyword; the SMS text by
    distinctive keywords only (ambiguous names are never searched in text).
 2. Deduplicate by catalog id; unknown senders by registrable domain (email; handle `co.uk`, `com.au`, etc.)
-   or normalised alphanumeric sender (SMS). The domain is read from `x@domain` or, for sanitised senders, from an
+   or normalised alphanumeric sender (SMS); unknown-site breaches join `u:<domain>` on a certain exact registrable-domain
+   match (Phase 5, see section 7). The domain is read from `x@domain` or, for sanitised senders, from an
    address-free `<domain>`. Brand families are merged only through curated catalog `domains` (Phase 3: Apple =
    apple.com, id.apple.com, email.apple.com, appleid.com, insideicloud.icloud.com) — never by fuzzy name similarity.
    No domain may appear in two catalog entries, and no catalog domain may be a `personal_domains` entry:
@@ -495,8 +510,10 @@ Discovery (as implemented, approved changes D5/D6):
   yahoo.com → imap.mail.yahoo.com · inbox.lv → mail.inbox.lv. Other domains: explain that the provider
   is not supported. (Outlook.com may no longer accept app passwords over IMAP; say so in the UI and docs
   instead of promising it works.)
-- **Dev mode:** when `SMTP_HOST` is empty, print `[SIMULATED VERIFICATION] code for s***@icloud.com: 123456`
-  and show a page banner "Simulated ownership verification (development mode)". Never print codes when SMTP is configured.
+- **Dev mode:** when `SMTP_HOST` is empty, print `[SIMULATED VERIFICATION - NOT AN OWNERSHIP CHECK] code for
+  s***@icloud.com: 123456` (localhost only); the page shows the amber "Simulated verification — ownership not proven
+  (development mode)" badge and the simulated hint under the email field (section 12). Never print codes when SMTP is
+  configured.
 - **Logging:** no request bodies, addresses, phone numbers, codes, passwords, subjects, engine I/O or API keys.
   Errors are logged as type name + safe text. Uvicorn access log (method, path, status) is acceptable.
 - **Never persist:** mailbox credentials, OTPs, raw inbox content, identifiers, API keys. No files written
@@ -511,7 +528,7 @@ Discovery (as implemented, approved changes D5/D6):
   service subjects ("Anna, your order…") can remain; the person-name heuristic for display names is a heuristic
   (it can keep a person's name or drop a brand); subjects of unknown non-free-mail senders are kept because they
   carry the account signal. MoveOut never claims complete anonymisation.
-- **Browser hardening:** CSP `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'
+- **Browser hardening:** CSP `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'
   data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`, plus `nosniff`,
   `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY` on every response and `Cache-Control: no-store` on `/api/`.
   No inline script or `on*=` handlers; JS in `static/app.js` served by StaticFiles; values rendered with
@@ -529,7 +546,7 @@ Discovery (as implemented, approved changes D5/D6):
 
 Keep the yellow/black/white identity. Fonts: "Hanken Grotesk" only if installed locally, then system fonts; nothing
 is downloaded, so the page renders offline.
-Phase 4 CSP: `style-src 'self'` (no `'unsafe-inline'`; this supersedes the CSP string quoted in section 11). Served
+Phase 4 CSP: `style-src 'self'` (no `'unsafe-inline'`; section 11 now quotes the same string). Served
 pages therefore contain no `style=` attributes or `<style>` blocks; dynamic widths are set through the CSSOM
 (`element.style.width`), which CSP allows. Downloaded HTML reports are files, not served pages, and keep inline style.
 
@@ -569,7 +586,10 @@ pages therefore contain no `style=` attributes or `<style>` blocks; dynamic widt
   and does not prove that you own the address."; email_otp "We email a 6-digit code to this address. Entering it shows
   that you can read its inbox. Results appear only in this browser session."
 - Confidence label "You confirmed it relies on this number" for phones (reports use the same wording).
-- "Synthetic demo data" banner whenever demo data is shown; real and demo results are never mixed.
+- "Synthetic demo data" banner whenever demo data is shown; real and demo results are never mixed. Phase 5: the demo
+  banner's wrapper (`.sticky-top`) sits directly under `<body>`, outside `<header>`, so it stays on screen while scrolling.
+- Guidance (Phase 5): the account card shows "How:" with the engine's `how` and a "General guidance" label when
+  `how_is_generic` is true. The footer carries the academic title.
 - "Download report" under the summary: "HTML (print to PDF)" and "Markdown", disabled until an analysis exists;
   `fetch` with the owner header (session for live, `X-Analysis-Secret` otherwise) → `Blob` → object URL →
   `<a download>`; never a token or secret in a URL. Hint: "Open the HTML file in your browser and choose Print → Save

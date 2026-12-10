@@ -408,7 +408,7 @@ function accountCard(acc) {
         h('output', { text: f.points + ' / ' + f.weight }),
         h('span', { class: 'ex', text: f.explanation }))),
       h('p', {}, h('b', { text: 'Next: ' }), acc.recommendation),
-      acc.how ? h('p', {}, h('b', { text: 'How: ' }), acc.how) : null,
+      acc.how ? h('p', {}, h('b', { text: 'How: ' }), acc.how, acc.how_is_generic ? h('span', { class: 'generic', text: 'General guidance' }) : null) : null,
       href ? h('p', {}, h('a', { class: 'go', href, target: '_blank', rel: 'noopener noreferrer', text: 'Open site ↗' })) : null,
       toggle('confirmed_active', 'I use this account'),
       toggle('confirmed_dependency', 'It uses this ' + word() + ' for login or recovery')));

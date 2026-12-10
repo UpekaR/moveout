@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <optional>
 #include <string>
 
 // Small, locale-independent text helpers (ASCII case folding only, so behaviour is
@@ -29,6 +30,13 @@ bool containsWordPrefix(const std::string& lowerHay, const std::string& needle);
 
 // "mail.revolut.com" -> "revolut.com", "a.example.co.uk" -> "example.co.uk".
 std::string registrableDomain(const std::string& domain);
+
+// Strict variant for merging accounts (Phase 5): the registrable domain only when it can be determined with
+// confidence, otherwise nullopt (then nothing is merged). Uncertain: not a domain; a bare public suffix
+// ("co.uk"); a two-letter country TLD whose second label is a generic one that registries use for multi-part
+// suffixes but that is not in the explicit list ("shop.com.cn", "uni.ac.lv"); shared-hosting suffixes where each
+// subdomain belongs to someone else ("a.github.io", "b.herokuapp.com").
+std::optional<std::string> registrableDomainIfCertain(const std::string& domain);
 
 struct SenderParts {
     std::string displayName;  // trimmed, quotes removed

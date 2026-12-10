@@ -65,6 +65,7 @@ DiscoveryResult Discovery::discover(const std::vector<RawEvidence>& evidence) co
         return *acc;
     };
 
+    std::vector<const RawEvidence*> unknownBreaches;  // handled after email and SMS (Phase 5 merge)
     for (const auto& item : evidence) {
         if (item.source == "email") {
             const text::SenderParts parts = text::parseSender(item.sender);
@@ -113,8 +114,26 @@ DiscoveryResult Discovery::discover(const std::vector<RawEvidence>& evidence) co
             if (svc) {
                 accountFor(svc->id, svc->name, svc->category, true).addEvidence(std::move(breach));
             } else {
-                accountFor("b:" + text::toLower(hint), hint, "unknown", false).addEvidence(std::move(breach));
+                unknownBreaches.push_back(&item);
             }
+        }
+    }
+    // A breach of a site that is not in the catalog joins the unknown email account of the same registrable
+    // domain ("u:<domain>") on an exact match only, never by name similarity. When the domain cannot be
+    // determined with confidence the breach keeps its own "b:" account. Each folded breach site counts once in
+    // merged_duplicates.
+    std::set<std::string> foldedBreaches;
+    for (const RawEvidence* item : unknownBreaches) {
+        const std::string hint = text::trim(item->serviceHint);
+        const std::string hintKey = text::toLower(hint);
+        auto breach = std::make_unique<BreachEvidence>("breach:" + hintKey, item->date, item->classes);
+        const std::optional<std::string> reg = text::registrableDomainIfCertain(hint);
+        const auto existing = reg ? byId.find("u:" + *reg) : byId.end();
+        if (existing != byId.end()) {
+            existing->second->addEvidence(std::move(breach));
+            if (foldedBreaches.insert(existing->first + "|" + hintKey).second) ++result.mergedDuplicates;
+        } else {
+            accountFor("b:" + hintKey, hint, "unknown", false).addEvidence(std::move(breach));
         }
     }
     for (const auto& acc : result.accounts) {

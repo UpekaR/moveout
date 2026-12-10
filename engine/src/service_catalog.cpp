@@ -21,6 +21,12 @@ std::string requireString(const json& obj, const char* key, const std::string& w
     return obj[key].get<std::string>();
 }
 
+std::string optionalString(const json& obj, const char* key, const std::string& where) {
+    if (!obj.contains(key)) return {};
+    if (!obj[key].is_string()) throw ConfigError("services.json: " + where + " '" + key + "' must be a string");
+    return obj[key].get<std::string>();
+}
+
 // "  Bolt   Food " -> "bolt food": lower case, single spaces, trimmed.
 std::string normaliseName(const std::string& s) {
     std::string out;
@@ -78,11 +84,12 @@ ServiceCatalog::ServiceCatalog(const std::string& servicesJsonPath) {
         if (!ids.insert(svc.id).second) throw ConfigError("services.json: duplicate id '" + svc.id + "'");
         svc.name = requireString(s, "name", where);
         svc.category = requireString(s, "category", where);
-        svc.how = requireString(s, "how", where);
-        if (s.contains("url")) {
-            if (!s["url"].is_string()) throw ConfigError("services.json: " + where + " 'url' must be a string");
-            svc.url = s["url"].get<std::string>();
+        if (s.contains("how")) {
+            throw ConfigError("services.json: " + where + " uses the old 'how' key; use 'how_email' and/or 'how_phone'");
         }
+        svc.howEmail = optionalString(s, "how_email", where);
+        svc.howPhone = optionalString(s, "how_phone", where);
+        svc.url = optionalString(s, "url", where);
         svc.domains = stringList(s, "domains", where);
         svc.keywords = stringList(s, "keywords", where);
         svc.exactNames = stringList(s, "exact_names", where);

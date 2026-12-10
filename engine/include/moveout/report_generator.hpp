@@ -30,6 +30,7 @@ extern const char* const kSensitiveWarning;   // store the report securely
 extern const char* const kNoIdentifier;       // the report does not include the address or number
 extern const char* const kMethodNote;         // "Heuristic prototype — not a validated risk model."
 extern const char* const kIncomplete;         // "Discovery may be incomplete."
+extern const char* const kIndirect;           // Phase 5: service names and domains can identify a person indirectly
 
 std::string displayDate(const std::string& iso);  // "2026-11-02" -> "2 Nov 2026"
 std::string identifierTypeLabel(const std::string& type);

@@ -5,6 +5,7 @@
 
 #include "moveout/analysis_result.hpp"
 #include "moveout/identifier.hpp"
+#include "moveout/service.hpp"
 
 namespace moveout {
 
@@ -21,6 +22,10 @@ public:
     // How the identifier is named for the scenario (Phase 3): "your university address", "your work address",
     // "this email address", "this address" / "this number", "your old number".
     std::string identifierPhrase() const;
+
+    // Where to change the identifier (Phase 5): the catalog path for this identifier type when there is one,
+    // otherwise generic guidance naming the service. `generic` is set accordingly.
+    std::string howToChange(const std::string& serviceName, const Service* service, bool& generic) const;
 
 private:
     std::string scenarioDeadlinePhrase() const;

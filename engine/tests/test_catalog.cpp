@@ -14,12 +14,12 @@ std::string idOf(const Service* s) { return s ? s->id : std::string("<none>"); }
 
 TEST_CASE(catalog_loads_v01_services) {
     const ServiceCatalog& c = th::catalog();
-    CHECK_EQ(c.services().size(), static_cast<std::size_t>(34));  // every service from the v0.1 array C
+    CHECK(c.services().size() >= static_cast<std::size_t>(34));  // every service from the v0.1 array C (+ Phase 5)
     const Service* revolut = c.byId("revolut");
     CHECK(revolut != nullptr);
     if (revolut) {
         CHECK_EQ(revolut->category, std::string("bank"));
-        CHECK(!revolut->how.empty());
+        CHECK(!revolut->url.empty());
     }
 }
 
@@ -84,10 +84,10 @@ TEST_CASE(catalog_missing_or_broken_file_throws_config_error) {
     th::writeFile(dir.file("empty.json"), R"({"services": []})");
     CHECK_THROWS(ServiceCatalog(dir.file("empty.json")), ConfigError);
     th::writeFile(dir.file("dup.json"),
-                  R"({"services": [{"id":"a","name":"A","category":"bank","how":"x","domains":["a.com"]},
-                                   {"id":"a","name":"B","category":"bank","how":"y","domains":["b.com"]}]})");
+                  R"({"services": [{"id":"a","name":"A","category":"bank","how_email":"x","domains":["a.com"]},
+                                   {"id":"a","name":"B","category":"bank","how_email":"y","domains":["b.com"]}]})");
     CHECK_THROWS(ServiceCatalog(dir.file("dup.json")), ConfigError);
-    th::writeFile(dir.file("noname.json"), R"({"services": [{"id":"a","category":"bank","how":"x","domains":["a.com"]}]})");
+    th::writeFile(dir.file("noname.json"), R"({"services": [{"id":"a","category":"bank","how_email":"x","domains":["a.com"]}]})");
     CHECK_THROWS(ServiceCatalog(dir.file("noname.json")), ConfigError);
 }
 

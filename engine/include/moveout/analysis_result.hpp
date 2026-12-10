@@ -16,7 +16,8 @@ struct AssessedAccount {
     std::unique_ptr<Account> account;
     RiskResult risk;
     std::string recommendation;
-    std::string how;  // where to change the identifier (catalog text; empty for unknown services)
+    std::string how;          // where to change the identifier, for this identifier type (never empty)
+    bool howIsGeneric = true; // true when `how` is the generic text, not a catalog path
     std::string url;
     int priorityRank = 0;
 };

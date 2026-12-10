@@ -94,6 +94,6 @@ TEST_CASE(config_catalog_category_must_exist_in_tables) {
     th::TempDir dir("category");
     dir.copyConfig();
     th::writeFile(dir.file("services.json"),
-                  R"({"services": [{"id":"pet","name":"PetShop","category":"pets","how":"x","domains":["pet.example"]}]})");
+                  R"({"services": [{"id":"pet","name":"PetShop","category":"pets","how_email":"x","domains":["pet.example"]}]})");
     CHECK_THROWS(moveout::Engine(dir.path()), ConfigError);
 }

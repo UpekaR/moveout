@@ -90,6 +90,47 @@ bool containsWordPrefix(const std::string& lowerHay, const std::string& needle) 
     return findWord(lowerHay, needle, false);
 }
 
+namespace {
+// Second labels that registries commonly use under a country TLD ("co.kr", "com.cn", "ac.lv", "gov.pl").
+const std::array<const char*, 26> kGenericSecondLabels = {
+    "ac", "co", "com", "edu", "gov", "net", "org", "mil", "ne", "or", "go", "gob", "nom",
+    "sch", "ltd", "plc", "me", "gen", "biz", "info", "int", "firm", "in", "lg", "ed", "nic"};
+// Hosting domains whose subdomains belong to different people (a few common ones from the Public Suffix
+// List's private section). Anything below them is never merged.
+const std::array<const char*, 16> kSharedHosting = {
+    "github.io", "gitlab.io", "herokuapp.com", "appspot.com", "blogspot.com", "netlify.app", "vercel.app",
+    "pages.dev", "workers.dev", "azurewebsites.net", "cloudfront.net", "amazonaws.com", "firebaseapp.com",
+    "web.app", "glitch.me", "ngrok.io"};
+}  // namespace
+
+std::optional<std::string> registrableDomainIfCertain(const std::string& domainIn) {
+    std::string d = toLower(trim(domainIn));
+    while (!d.empty() && d.back() == '.') d.pop_back();
+    if (!looksLikeDomain(d) || d.find("..") != std::string::npos || d.back() == '-') return std::nullopt;
+    for (unsigned char c : d) {
+        if (c >= 0x80) return std::nullopt;  // masked digits or other non-ASCII: not a reliable domain
+    }
+    const std::string reg = registrableDomain(d);
+    for (const char* suffix : kTwoLevelSuffixes) {
+        if (reg == suffix) return std::nullopt;  // only the public suffix itself
+    }
+    for (const char* host : kSharedHosting) {
+        if (reg == host) return std::nullopt;
+    }
+    const auto dot = reg.find('.');
+    if (dot == std::string::npos) return std::nullopt;
+    if (reg.find('.', dot + 1) == std::string::npos) {  // exactly two labels: check that it is not a suffix
+        const std::string second = reg.substr(0, dot);
+        const std::string tld = reg.substr(dot + 1);
+        if (tld.size() == 2) {
+            for (const char* g : kGenericSecondLabels) {
+                if (second == g) return std::nullopt;  // "com.cn", "ac.lv": probably a multi-part suffix
+            }
+        }
+    }
+    return reg;
+}
+
 std::string registrableDomain(const std::string& domainIn) {
     std::string d = toLower(trim(domainIn));
     while (!d.empty() && d.back() == '.') d.pop_back();

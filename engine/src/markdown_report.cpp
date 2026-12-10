@@ -120,7 +120,7 @@ std::string MarkdownReport::generate(const AnalysisResult& r) const {
         }
         md << "\n";
         for (const auto& src : a.account->evidenceSummary()) md << "- Evidence: " << e(evidenceLine(src)) << "\n";
-        if (!a.how.empty()) md << "- How to change it: " << e(a.how) << "\n";
+        md << "- How to change it" << (a.howIsGeneric ? " (General guidance)" : "") << ": " << e(a.how) << "\n";
         if (!a.url.empty()) md << "- Site (plain text): " << e(a.url) << "\n";
     }
 
@@ -137,6 +137,7 @@ std::string MarkdownReport::generate(const AnalysisResult& r) const {
     md << "\n## Limitations and disclaimer\n\n";
     md << "- " << e(kIncomplete) << "\n";
     md << "- " << e(kNoIdentifier) << "\n";
+    md << "- " << e(kIndirect) << "\n";
     md << "- " << e(kDisclaimer) << "\n";
     return md.str();
 }

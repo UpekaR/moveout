@@ -1,6 +1,9 @@
-#include <algorithm>
+﻿#include <algorithm>
+#include <regex>
 #include <string>
 
+#include <cctype>
+#include <map>
 #include <memory>
 #include <vector>
 
@@ -84,13 +87,15 @@ TEST_CASE(report_synthetic_banner_only_when_synthetic) {
     th::json req = mixedRequest();
     CHECK(!contains(markdown(req), "SYNTHETIC"));
     CHECK(!contains(html(req), "SYNTHETIC"));
+    CHECK(!contains(html(req), "@top-center"));
     req["synthetic"] = true;
     req["verification"] = "none";
     const th::json res = th::engine().run(req);
     CHECK(contains(res["report_markdown"].get<std::string>(), "**" + kSyntheticHeader + "**"));
     const std::string h = res["report_html"].get<std::string>();
     CHECK(contains(h, "<div class=\"synth\">" + HtmlReport::escape(kSyntheticHeader)));
-    CHECK(contains(h, "<div class=\"foot\"><b>" + HtmlReport::escape(kSyntheticHeader)));  // print footer
+    CHECK(contains(h, "<p class=\"end\"><b>" + HtmlReport::escape(kSyntheticHeader)));  // closing line
+    CHECK(contains(h, "@top-center { content: \"SYNTHETIC DEMO DATA \\2014  NOT A REAL SCAN\""));  // every page
     CHECK_EQ(res["source"].get<std::string>(), std::string("demo"));
 }
 
@@ -280,4 +285,96 @@ TEST_CASE(report_json_has_every_required_key) {
         CHECK_EQ(th::factorValue(*linkedin, "breach_exposure"), 100);
     }
     CHECK_EQ(res["accounts"][0]["id"].get<std::string>(), std::string("revolut"));  // highest unresolved first
+}
+
+namespace {
+std::string styleOf(const std::string& h) {
+    const auto a = h.find("<style>");
+    const auto b = h.find("</style>");
+    return a == std::string::npos || b == std::string::npos ? std::string() : h.substr(a + 7, b - a - 7);
+}
+std::string squash(std::string s) {
+    s.erase(std::remove_if(s.begin(), s.end(), [](unsigned char c) { return std::isspace(c) != 0; }), s.end());
+    return s;
+}
+}  // namespace
+
+// Phase 5 print layout: nothing may hide or cover content when the report is printed.
+TEST_CASE(report_limitations_warn_about_indirect_identification) {
+    const th::json res = th::engine().run(mixedRequest());
+    for (const char* key : {"report_markdown", "report_html"}) {
+        const std::string text = res[key].get<std::string>();
+        CHECK(contains(text, "the list of services and domains can reveal an institution"));
+        CHECK(contains(text, "Do not commit or share this file casually."));
+    }
+}
+
+TEST_CASE(report_html_print_css_never_clips_or_overlaps) {
+    th::json req = mixedRequest();
+    req["synthetic"] = true;
+    req["verification"] = "none";
+    const std::string h = html(req);
+    const std::string css = styleOf(h);
+    const std::string flat = squash(css);
+    CHECK(!css.empty());
+    CHECK(!contains(flat, "position:fixed"));
+    CHECK(!contains(flat, "position:absolute"));
+    CHECK(!contains(flat, "overflow:hidden"));
+    CHECK(!contains(flat, "overflow:clip"));
+    CHECK(!contains(flat, "max-height"));
+    CHECK(!contains(flat, "text-overflow"));
+    CHECK(contains(flat, "@page{size:A4;margin:18mm14mm20mm;"));
+    CHECK(contains(css, "@bottom-left { content: \"MoveOut \\00B7  generated \" \"10 Dec 2026\""));
+    CHECK(contains(css, "@bottom-right { content: \"Page \" counter(page) \" of \" counter(pages)"));
+    CHECK(contains(flat, "thead{display:table-header-group;}"));
+    CHECK(contains(flat, "table-layout:fixed"));
+    CHECK(contains(flat, "overflow-wrap:anywhere"));
+    CHECK(contains(flat, ".appendix{break-before:page;"));
+    CHECK(contains(flat, ".account,.keep{break-inside:avoid;"));
+    CHECK(contains(flat, "print-color-adjust:exact"));
+
+    // Heights: content elements never get one. The single allowed sizing rule is min-height on the empty,
+    // decorative risk bar (aria-hidden; its numbers are in the text table below it). line-height is typography.
+    const std::regex rule(R"(([^{}]+)\{([^{}]*)\})");
+    const std::regex heightDecl(R"((^|[;\s])((max-|min-)?height)\s*:)");
+    int sized = 0;
+    for (auto it = std::sregex_iterator(css.begin(), css.end(), rule); it != std::sregex_iterator(); ++it) {
+        const std::string body = (*it)[2].str();
+        std::smatch m;
+        if (!std::regex_search(body, m, heightDecl)) continue;
+        std::string sel = (*it)[1].str();
+        sel = sel.substr(sel.find_first_not_of(" \n"));
+        sel = sel.substr(0, sel.find_last_not_of(" \n") + 1);
+        CHECK_EQ(sel, std::string(".bar"));
+        CHECK_EQ(m[2].str(), std::string("min-height"));
+        ++sized;
+    }
+    CHECK_EQ(sized, 1);
+    const auto bar = h.find("<div class=\"bar\" aria-hidden=\"true\">");
+    CHECK(bar != std::string::npos);
+    const std::string inner = h.substr(bar, h.find("</div>", bar) - bar);
+    CHECK(std::regex_replace(inner, std::regex("<[^>]*>"), "").empty());  // decorative only: no text inside
+
+    // Every table carries explicit column widths that add up to 100 %.
+    std::size_t tables = 0, groups = 0;
+    for (auto p = h.find("<table"); p != std::string::npos; p = h.find("<table", p + 1)) ++tables;
+    for (auto p = h.find("<colgroup>"); p != std::string::npos; p = h.find("<colgroup>", p + 1)) ++groups;
+    CHECK(tables > 3);
+    CHECK_EQ(groups, tables);
+    const std::regex width(R"(col\.(c-[a-z]+) \{ width: (\d+)%; \})");
+    std::map<std::string, int> widths;
+    for (auto it = std::sregex_iterator(css.begin(), css.end(), width); it != std::sregex_iterator(); ++it) {
+        widths[(*it)[1].str()] = std::stoi((*it)[2].str());
+    }
+    const std::regex group(R"(<colgroup>(.*?)</colgroup>)");
+    const std::regex col(R"re(<col class="(c-[a-z]+)">)re");
+    for (auto it = std::sregex_iterator(h.begin(), h.end(), group); it != std::sregex_iterator(); ++it) {
+        const std::string g = (*it)[1].str();
+        int sum = 0;
+        for (auto c = std::sregex_iterator(g.begin(), g.end(), col); c != std::sregex_iterator(); ++c) {
+            CHECK(widths.count((*c)[1].str()) == 1);
+            sum += widths[(*c)[1].str()];
+        }
+        CHECK_EQ(sum, 100);
+    }
 }

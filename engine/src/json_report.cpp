@@ -59,6 +59,7 @@ json JsonReport::build(const AnalysisResult& r) const {
                             {"category", acc.category()},
                             {"in_catalog", acc.inCatalog()},
                             {"how", a.how},
+                            {"how_is_generic", a.howIsGeneric},
                             {"url", a.url},
                             {"confidence", toString(acc.confidence())},
                             {"confidence_strength", strengthBand(strength)},

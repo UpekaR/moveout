@@ -65,10 +65,9 @@ AnalysisResult Engine::analyze(const Request& req) const {
         AssessedAccount a;
         a.risk = riskEngine_.assess(*acc, context);
         a.recommendation = advisor.forAccount(*acc, a.risk);
-        if (const Service* svc = catalog_.byId(acc->id())) {
-            a.how = svc->how;
-            a.url = svc->url;
-        }
+        const Service* svc = catalog_.byId(acc->id());
+        a.how = advisor.howToChange(acc->name(), svc, a.howIsGeneric);
+        if (svc) a.url = svc->url;
         a.account = std::move(acc);
         result.accounts.push_back(std::move(a));
     }

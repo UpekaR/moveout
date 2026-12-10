@@ -21,6 +21,8 @@ const char* const kSensitiveWarning =
 const char* const kNoIdentifier = "This report does not include the address or number being retired.";
 const char* const kMethodNote = "Heuristic prototype \xE2\x80\x94 not a validated risk model.";
 const char* const kIncomplete = "Discovery may be incomplete.";
+const char* const kIndirect =
+    "Even without the address, the list of services and domains can reveal an institution (for example a school or an employer) or personal circumstances (banking, health, travel, dating). Do not commit or share this file casually.";
 
 std::string displayDate(const std::string& iso) {
     try {

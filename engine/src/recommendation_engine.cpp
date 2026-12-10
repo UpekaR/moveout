@@ -15,6 +15,25 @@ std::string RecommendationEngine::identifierPhrase() const {
     return identifier_.type() == "phone" ? "this number" : "this address";  // moving_country
 }
 
+std::string RecommendationEngine::howToChange(const std::string& serviceName, const Service* service,
+                                              bool& generic) const {
+    const bool phone = identifier_.type() == "phone";
+    if (service) {
+        const std::string& path = phone ? service->howPhone : service->howEmail;
+        if (!path.empty()) {
+            generic = false;
+            return path;
+        }
+    }
+    generic = true;
+    if (phone) {
+        return "Sign in to " + serviceName + ", open your account or security settings, change the phone number, "
+               "then check that two-step verification and recovery use the new number.";
+    }
+    return "Sign in to " + serviceName + ", open your account or security settings, change the email address, "
+           "then check that password-reset and recovery options use the new address.";
+}
+
 std::string RecommendationEngine::scenarioDeadlinePhrase() const {
     return "before " + identifierPhrase() + " stops working";
 }

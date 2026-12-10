@@ -33,7 +33,7 @@ def test_every_sender_is_a_service_an_example_domain_or_an_invented_person():
         addr = parseaddr(m["from"])[1].lower()
         local, _, domain = addr.rpartition("@")
         assert local and domain, m["from"]
-        if is_catalog(domain) or domain == "canva.com":
+        if is_catalog(domain):
             continue  # real company names appear only as message senders
         if domain in ("example.org", "example.com") or domain.endswith(".example"):
             continue

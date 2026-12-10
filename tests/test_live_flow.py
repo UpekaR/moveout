@@ -33,12 +33,12 @@ def test_breach_check_before_and_after_scan(client, rec):
     assert r.status_code == 200, r.text
     first = r.json()
     assert first["breach_check"] == "checked"
-    assert {a["id"] for a in first["analysis"]["accounts"]} == {"b:canva.com", "linkedin"}
+    assert {a["id"] for a in first["analysis"]["accounts"]} == {"canva", "linkedin"}  # Canva joined the catalog in Phase 5
     r = client.post("/api/inbox", json={"app_password": "x"}, headers=auth)
     second = r.json()
     assert second["analysis_id"] == first["analysis_id"]  # one live analysis per session
     assert second["breach_check"] == "checked"
-    assert {a["id"] for a in second["analysis"]["accounts"]} == {"b:canva.com", "linkedin", "revolut", "spotify"}
+    assert {a["id"] for a in second["analysis"]["accounts"]} == {"canva", "linkedin", "revolut", "spotify"}
 
 
 def test_breach_states_reach_the_engine(client, rec, monkeypatch):

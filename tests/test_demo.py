@@ -171,3 +171,17 @@ def test_demo_data_missing_is_a_clear_500(client, monkeypatch, tmp_path):
     monkeypatch.setattr(demo, "DEMO_DIR", tmp_path)
     r = client.post("/api/demo/start", json={"dataset": "email"})
     assert r.status_code == 500 and "demo" in r.json()["detail"]
+
+
+def test_demo_banner_can_stay_on_screen_while_scrolling():
+    """Phase 5 fix: the banner used to sit inside <header>, so position: sticky could never move it and it scrolled
+    away. It now lives in a wrapper directly under <body> that sticks while the banner is shown (CLAUDE.md 2a item 9:
+    the banner shows on every screen)."""
+    root = __import__("pathlib").Path(__file__).resolve().parent.parent
+    html = (root / "static" / "index.html").read_text(encoding="utf-8")
+    css = (root / "static" / "app.css").read_text(encoding="utf-8")
+    header = html[html.index("<header"):html.index("</header>")]
+    assert 'id="demoBanner"' not in header
+    between = html[html.index("</header>"):html.index("<main")]
+    assert '<div class="wrap sticky-top">' in between and 'id="demoBanner"' in between
+    assert ".sticky-top:has(> .demo-banner:not([hidden])){position:sticky;top:0" in css

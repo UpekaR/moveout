@@ -15,7 +15,10 @@ struct Service {
     // Ambiguous names ("signal", "wise", "bolt", "seb"): they match only when the whole display name
     // or SMS sender ID equals one of them, never inside longer names or message text.
     std::vector<std::string> exactNames;
-    std::string how;                    // where to change the identifier (same text as v0.1)
+    // Where to change the identifier, per identifier type (Phase 5). Empty = no reliably known path: the engine
+    // then uses generic guidance (RecommendationEngine::howToChange).
+    std::string howEmail;
+    std::string howPhone;
     std::string url;
 };
 

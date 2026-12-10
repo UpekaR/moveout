@@ -32,6 +32,13 @@ private/
 reports/
 moveout-report*
 *.report.md
+# Downloaded or generated reports (Phase 5): personal documents, never committed
+MoveOut-report-*
+SYNTHETIC-MoveOut-*
+report.html
+report.md
+*.pdf
+!docs/**/*.pdf
 !demo/
 !demo/**
 
