@@ -1,4 +1,5 @@
 #include "moveout/discovery.hpp"
+#include "moveout/text_util.hpp"
 #include "test_helpers.hpp"
 #include "test_runner.hpp"
 
@@ -139,4 +140,54 @@ TEST_CASE(discovery_ambiguous_names_do_not_become_catalog_accounts) {
     // Genuine senders still produce the catalog account.
     r = run({email("Wise <noreply@wise.com>", "Your verification code", true), sms("Bolt", "Your code", true)});
     CHECK_EQ(r.accounts.size(), static_cast<std::size_t>(2));
+}
+
+// Phase 2: backend/sanitize.py sends senders without '@' ("Name <domain>"). The engine must read the
+// domain from that form and keep different sanitised people in separate streams.
+TEST_CASE(discovery_address_free_sender_form) {
+    using moveout::text::parseSender;
+    auto p = parseSender("Revolut <revolut.com>");
+    CHECK_EQ(p.displayName, std::string("Revolut"));
+    CHECK_EQ(p.domain, std::string("revolut.com"));
+    p = parseSender("person-kxqzvbtm <GMAIL.com>");
+    CHECK_EQ(p.domain, std::string("gmail.com"));
+    p = parseSender("<mail.novashop.co.uk>");
+    CHECK_EQ(p.domain, std::string("mail.novashop.co.uk"));
+    CHECK_EQ(parseSender("Weird <not a domain>").domain, std::string(""));
+    CHECK_EQ(parseSender("Weird <localhost>").domain, std::string(""));
+    CHECK_EQ(parseSender("Weird <.com>").domain, std::string(""));
+    // The '@' form is unchanged.
+    CHECK_EQ(parseSender("Revolut <no-reply@revolut.com>").domain, std::string("revolut.com"));
+
+    // Catalog match by domain, display name dropped by the sanitiser.
+    auto r = run({email("<revolut.com>", "Statement")});
+    CHECK_EQ(r.accounts.size(), static_cast<std::size_t>(1));
+    if (!r.accounts.empty()) CHECK_EQ(r.accounts[0]->id(), std::string("revolut"));
+
+    // Unknown service in address-free form still becomes a u: account.
+    r = run({email("Nova Shop <mail.novashop.co.uk>", "Confirm your account")});
+    CHECK_EQ(r.accounts.size(), static_cast<std::size_t>(1));
+    if (!r.accounts.empty()) CHECK_EQ(r.accounts[0]->id(), std::string("u:novashop.co.uk"));
+
+    // Sanitised free-mail people count as personal, not unmatched, even with account words.
+    r = run({email("person-abcdefgh <gmail.com>", "Your account"), email("person-zyxwvuts <gmx.de>", "Hello")});
+    CHECK(r.accounts.empty());
+    CHECK_EQ(r.ignoredPersonal, 2);
+    CHECK_EQ(r.ignoredUnmatched, 0);
+}
+
+TEST_CASE(discovery_address_free_senders_keep_separate_streams) {
+    // Two sanitised senders of one unknown service with different display names: two streams.
+    auto r = run({email("Nova Shop <novashop.example>", "Confirm your account"),
+                  email("Nova Shop Support <novashop.example>", "Confirm your account")});
+    CHECK_EQ(r.accounts.size(), static_cast<std::size_t>(1));
+    if (!r.accounts.empty()) CHECK_EQ(r.accounts[0]->streamStrengths(false).size(), static_cast<std::size_t>(2));
+    // The same sanitised sender twice: one stream, bonus only (70 + 5).
+    r = run({email("Nova Shop <novashop.example>", "Confirm your account"),
+             email("nova shop <NOVASHOP.example>", "Confirm your account")});
+    if (!r.accounts.empty()) {
+        const auto s = r.accounts[0]->streamStrengths(false);
+        CHECK_EQ(s.size(), static_cast<std::size_t>(1));
+        if (!s.empty()) CHECK_EQ(s[0], 75);
+    }
 }

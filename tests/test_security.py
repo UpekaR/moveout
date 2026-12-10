@@ -83,7 +83,8 @@ def test_inbox_scan_logs_in_as_verified_address(client, rec):
     auth = verify(client, rec)
     r = client.post("/api/inbox", json={"app_password": "abcd efgh ijkl mnop"}, headers=auth)
     assert r.status_code == 200
-    assert r.json()["count"] == len(FAKE_HEADERS)
+    assert r.json()["scanned"] == len(FAKE_HEADERS)  # v0.1 "count"; raw headers are no longer returned
+    assert "messages" not in r.json()
     assert rec.imap["user"] == "me@gmail.com"
     assert rec.imap["host"] == "imap.gmail.com"
     assert rec.imap["password"] == "abcdefghijklmnop"
@@ -99,3 +100,26 @@ def test_page_served(client):
     r = client.get("/")
     assert r.status_code == 200
     assert "Send code" in r.text
+
+
+def test_unsupported_imap_domain_refused(client, rec):
+    auth = verify(client, rec, "student@university.example")
+    r = client.post("/api/inbox", json={"app_password": "x"}, headers=auth)
+    assert r.status_code == 400
+    assert r.json()["detail"] == "This email provider is not supported yet."
+    assert rec.imap == {}  # no IMAP connection was attempted
+
+
+def test_custom_imap_host_field_rejected(client, rec):
+    auth = verify(client, rec)
+    r = client.post("/api/inbox", json={"app_password": "x", "imap_host": "evil.example"}, headers=auth)
+    assert r.status_code == 422
+    assert rec.imap == {}
+
+
+def test_dev_mode_log_line_masks_address(monkeypatch, capsys):
+    monkeypatch.setattr(server, "DEV", True)
+    server.send_code("student@icloud.com", "123456")
+    out = capsys.readouterr().out
+    assert "[SIMULATED VERIFICATION - NOT AN OWNERSHIP CHECK] code for s***@icloud.com: 123456" in out
+    assert "student@icloud.com" not in out

@@ -82,25 +82,32 @@ If an instruction here conflicts with a request in chat, ask the user before dev
 11. **Title.** If Phase 6 (AI) is not implemented and tested, the README and UI use
     "MoveOut: A Digital Identity Migration and Account Security Management System".
 
-## 3. Starting point (v0.1)
+## 3. Starting point (v0.1) and current state (Phase 2)
 
 ```
-backend/server.py    FastAPI: /api/config, /api/start, /api/verify, /api/breaches, /api/inbox, /
-                     (moved from ./server.py in Phase 0; run: uvicorn backend.server:app --reload)
-static/index.html    UI + JS: parsing, classification (to be moved to C++), dashboard
-tests/               pytest: conftest.py (fakes for SMTP/IMAP/HIBP), test_security.py (v0.1 checks)
-tools/check_env.ps1  Windows environment check
-requirements.txt     fastapi, uvicorn          requirements-dev.txt  pytest, httpx
+backend/server.py         FastAPI: /api/config, /api/start, /api/verify, /api/breaches, /api/inbox,
+                          /api/analyze, PUT /api/analysis/{id}/states, /   (run: uvicorn backend.server:app --reload)
+backend/settings.py       .env loader, paths (from PROJECT_ROOT), engine limits mirrored from request.hpp
+backend/sanitize.py       privacy boundary: has_code, scrub_text, sender/breach sanitisers, request builder, guard
+backend/engine_client.py  subprocess bridge to the engine (stdin/stdout only), error mapping
+backend/analysis_store.py in-memory analyses (sanitised evidence only), owner-bound, 30-min sliding expiry
+static/index.html         UI + JS: local SMS/MBOX parsing and masking, renders engine results (no classifier)
+engine/                   C++17 engine (Phase 1)      config/  services.json, risk_weights.json
+tests/                    pytest: conftest.py (fakes for SMTP/IMAP/HIBP, real engine), fake_engine.py, test_*.py
+tools/check_env.ps1       Windows environment check
+requirements.txt          fastapi, uvicorn          requirements-dev.txt  pytest, httpx
 .env.example  .gitignore  README.md  CLAUDE.md
 ```
 
-Known v0.1 issues to fix in v0.2:
-- `/api/inbox` accepts a custom `imap_host` → remove (allowlist only).
-- Dev mode prints the full address with the code → mask the address, label as simulated verification.
-- Raw inbox headers are returned to the browser → return only the engine's analysis.
-- Classification and risk live in JavaScript with fixed category levels → move to C++ weighted model.
-- Gmail-only app-password instructions → provider-specific text.
-- One migration status (done/not done) shared across identifiers → six statuses, stored per identifier.
+v0.1 issues and their state:
+- `/api/inbox` accepted a custom `imap_host` → **fixed in Phase 2** (allowlist only; unknown field → 422).
+- Dev mode printed the full address with the code → **fixed in Phase 2** (masked address, labelled simulated
+  verification, localhost only).
+- Raw inbox headers were returned to the browser → **fixed in Phase 2** (only the engine's analysis is returned).
+- Classification and risk lived in JavaScript → **fixed in Phase 2** (removed; the C++ engine decides).
+- Gmail-only app-password instructions → provider-specific text (Phase 3).
+- One migration status (done/not done) shared across identifiers → statuses now live in the server-side analysis;
+  six-value UI and per-identifier `localStorage` mirror in Phase 3.
 
 ## 4. Target architecture
 
@@ -192,22 +199,29 @@ note the version and MIT license in `engine/third_party/README.md`.
 
 ## 7. Python ↔ C++ contract (schema_version 1)
 
-Transport: `subprocess.run([ENGINE_PATH, "--config-dir", CONFIG_DIR], input=bytes, capture_output=True,
-timeout=10)`; on Windows add `creationflags=subprocess.CREATE_NO_WINDOW`. Data only via stdin, never argv.
+The engine at `fb17890` (plus the Phase 2 sender-format fix) is the source of truth; this section describes it.
 
-Limits: request ≤ 5 MB, response ≤ 10 MB, ≤ 20,000 evidence items, strings ≤ 300 chars (truncate in sanitize.py).
+Transport: `subprocess.run([ENGINE_PATH, "--config-dir", CONFIG_DIR], input=bytes, capture_output=True,
+timeout=10, cwd=PROJECT_ROOT)`; on Windows add `creationflags=subprocess.CREATE_NO_WINDOW`. Data only via stdin,
+never argv. `backend/engine_client.py` runs `sanitize.assert_engine_safe` on **every** request first.
+
+Limits (mirrored in `backend/settings.py`, checked by a test against `engine/include/moveout/request.hpp`):
+request ≤ 5 MB, response ≤ 10 MB, ≤ 20,000 evidence items, strings ≤ 300 characters (code points),
+≤ 100 breach classes, `user_states` ≤ 20,000 entries with keys of 1–100 characters.
 
 Exit codes → HTTP:
 
 | Exit | Meaning | HTTP | Message to user |
 |---|---|---|---|
 | 0 | success | 200 | — |
-| 2 | ValidationError (bad request) | 400 | engine's safe message |
+| 2 | ValidationError (bad request, incl. invalid JSON) | 400 for browser imports (engine's safe message); 500 "Analysis failed (input check)." for live scans | — |
 | 3 | ConfigError (bad config file) | 500 | "Engine configuration error — check config/." |
-| 1 / timeout / bad JSON out | internal | 500 | "Analysis failed." |
-| binary missing | — | 503 | "Build the engine: engine\\build.bat" |
+| 1 / timeout / bad or oversized JSON out / missing keys | internal | 500 | "Analysis failed." |
+| binary missing | — | 503 | "The analysis engine is not built. Run engine\\build.bat." |
+| `PrivacyViolation` (guard) | — | 500 | "Analysis blocked by privacy check." |
 
-Log only exit code, duration and output length. Never log stdin, stdout or stderr content.
+On a non-zero exit stdout holds only `{"error": "...", "code": N}`. Log only exit code, duration and byte counts
+(request, response, stderr length). Never log stdin, stdout or stderr content.
 
 ### Request
 
@@ -223,7 +237,7 @@ Log only exit code, duration and output length. Never log stdin, stdout or stder
   "synthetic": false,
   "evidence": [
     { "source": "email|sms", "sender": "string", "text": "masked string", "date": "YYYY-MM-DD|null", "has_code": true },
-    { "source": "breach", "service_hint": "domain or name", "date": "YYYY-MM-DD", "classes": ["..."] }
+    { "source": "breach", "service_hint": "domain or name", "date": "YYYY-MM-DD|null", "classes": ["..."] }
   ],
   "user_states": {
     "<account_id>": { "status": "pending|in_progress|migrated|closed|unrelated|needs_check",
@@ -232,31 +246,75 @@ Log only exit code, duration and output length. Never log stdin, stdout or stder
 }
 ```
 
-The request never contains the email address, phone number, passwords, OTPs or unmasked digits.
+Engine validation (D7): unknown fields are rejected at every level; `identifier.value` is rejected;
+email/sms items allow exactly `source, sender, text, date, has_code` (`sender` required; `text`, `date`,
+`has_code` optional); breach items allow exactly `source, service_hint, date, classes` (`service_hint` required,
+non-empty); breach items are rejected unless `breach_check` is `"checked"`; any run of 4+ ASCII digits in
+`sender`, `text` or `service_hint` is rejected; `@` is rejected in `text` and `service_hint`. (The engine still
+accepts `@` in `sender`; the Python guard forbids it, so it never arrives.) `user_states` is optional.
+
+**Sender format produced by `backend/sanitize.py`** (no `@`, no digits):
+- service email sender → `"<display name> <domain>"` or `"<domain>"` (`Revolut <no-reply@revolut.com>` →
+  `Revolut <revolut.com>`). The engine reads the bracketed value as the domain when it has no `@` and looks
+  like a domain. Display names that hold an address, a number or the identifier, or that look like a person's
+  name in the mailbox name (`John Smith <john.smith@uni.example>`), are dropped.
+- free-mail sender (domain in `config/services.json` → `personal_domains`, `gmx.*` for any TLD) →
+  `"person-<8 letters> <domain>"`, the key = letters from `HMAC-SHA256(MOVEOUT_SECRET, lower-cased address)`;
+  display name and subject discarded. The engine keys address-free senders by the whole lower-cased sender, so
+  different people stay separate streams and count in `summary.ignored_personal`.
+- SMS alphanumeric sender ID → kept (trimmed, ≤ 64 characters, digits masked); phone numbers and short codes →
+  `number-<8 letters>` (same HMAC). Text of a `number-` sender without a code is discarded (a conversation).
+- the user's own address or number → item dropped (self-sent).
+
+The request never contains the email address, phone number, passwords, OTPs, session tokens or unmasked digits.
+Stored evidence is sanitised once, when it arrives; status updates resend the stored items unchanged, so stream
+keys and account ids stay stable.
 
 ### Response
 
 ```json
 {
-  "schema_version": 1,
-  "summary": { "total": 0, "by_level": {"critical":0,"high":0,"medium":0,"low":0},
-               "by_status": {"pending":0, "...": 0}, "unresolved_critical": 0, "unresolved_high": 0,
-               "days_remaining": 0, "progress_pct": 0, "pace_per_week": 0 },
+  "schema_version": 1, "today": "YYYY-MM-DD", "scenario": "graduation", "deadline": "YYYY-MM-DD|null",
+  "identifier_type": "email", "breach_check": "checked", "verification": "simulated", "synthetic": true,
+  "summary": { "total": 6, "by_level": {"critical":1,"high":3,"medium":2,"low":0},
+               "by_status": {"pending":5,"in_progress":0,"migrated":1,"closed":0,"unrelated":0,"needs_check":0},
+               "resolved": 1, "unresolved_critical": 1, "unresolved_high": 3,
+               "days_remaining": "int|null", "progress_pct": 17, "pace_per_week": "int|null",
+               "ignored_personal": 1, "ignored_unmatched": 0 },
   "accounts": [ {
       "id": "revolut", "name": "Revolut", "category": "bank", "in_catalog": true,
       "confidence": "potential|breach_history|confirmed_active|confirmed_dependency",
-      "confidence_strength": "low|medium|high",
-      "evidence": [ { "source": "email", "count": 3, "first": "YYYY-MM-DD", "last": "YYYY-MM-DD", "has_code": true } ],
-      "score": 85, "level": "critical", "status": "pending",
-      "factors": [ { "name": "recovery_dependency", "value": 0.9, "weight": 30, "points": 27.0,
+      "confidence_strength": "low|medium|high", "confidence_strength_hundredths": 90,
+      "confirmed_active": false, "confirmed_dependency": false,
+      "evidence": [ { "source": "email", "count": 1, "first": "YYYY-MM-DD", "last": "YYYY-MM-DD", "has_code": true } ],
+      "score": 85, "level": "critical", "status": "pending", "resolved": false,
+      "factors": [ { "name": "recovery_dependency", "value": 0.9, "value_hundredths": 90, "weight": 30,
+                     "points": 27.0, "points_hundredths": 2700,
                      "explanation": "Login or reset codes were sent to this identifier." } ],
-      "recommendation": "string", "priority_rank": 1 } ],
+      "recommendation": "string", "priority_rank": 1, "how": "string", "url": "string" } ],
   "next_action": "string",
   "identifier_note": "string (phone vs email explanation)",
   "report_markdown": "string",
-  "disclaimer": "Heuristic prototype. Discovery may be incomplete."
+  "disclaimer": "Heuristic prototype. Discovery may be incomplete. This report does not guarantee that the identifier is safe to abandon."
 }
 ```
+
+Account ids: catalog id; `u:<registrable domain>` for unknown email senders; `u:sms:<alphanumeric sender>` for
+unknown SMS senders; `b:<hint>` for breaches of services not in the catalog.
+`pace_per_week` (and `days_remaining`) are `null` without a deadline (D3).
+
+### HTTP API (Phase 2)
+
+| Endpoint | Auth | Body | Response |
+|---|---|---|---|
+| `POST /api/inbox` | session | `{app_password, scenario?, deadline?}` | `{analysis_id, scanned, kept, verification, breach_check, analysis}` — no raw headers |
+| `GET /api/breaches` | session | — | `{email, breaches, breach_check, analysis_id, analysis}`; 503 with `analysis: null` when the key is missing |
+| `POST /api/analyze` | none (20 / 10 min / IP) | `{identifier_type, identifier?, scenario?, deadline?, synthetic, evidence:[{source, sender, text, date, has_code}]}` | `{analysis_id, owner_secret, analysis}` |
+| `PUT /api/analysis/{id}/states` | session (live) or `X-Analysis-Secret` (import/demo) | `{user_states}` (replaces the map) | `{analysis_id, analysis}`; 404 for unknown, expired or wrong-owner ids |
+| `GET /api/config` | none | — | `{dev, breaches, inbox_limit, verification, engine: {available, version}}` |
+
+All request bodies use Pydantic models with `extra="forbid"`. `today` is the server's local date. Default
+scenario: `graduation` (email) / `phone_change` (phone); default deadline `null`.
 
 Bump `schema_version` for any breaking change and update both sides plus tests in the same commit.
 
@@ -306,29 +364,31 @@ as `file:line — class::member — one-sentence explanation`. Update line numbe
 
 ## 9. Risk model (implement exactly; values live in config/risk_weights.json)
 
-`score = round(Σ weight_i × value_i)`, weights sum to 100, values in [0,1]. Round half up, computed with
-integer hundredths exactly as in section 2a item 4. "Weak evidence" and the breach-check state are defined in 2a.
+Integer arithmetic only (section 2a item 4): values are hundredths 0–100, weights integers summing to 100,
+`points_hundredths = weight × value_hundredths`, `score = (Σ points_hundredths + 50) / 100`.
+"Weak evidence" and the breach-check state are defined in 2a.
 
-| Factor | Weight | Values | Unknown |
+| Factor | Weight | Values (hundredths) | Unknown |
 |---|---|---|---|
-| recovery_dependency | 30 | user confirmed 1.0 · codes/reset seen 0.9 · only newsletters 0.2 · user says none 0.0 | 0.5 |
-| sensitivity | 25 | email_cloud, bank, identity 1.0 · payments 0.9 · messaging, developer 0.7 · social 0.6 · shopping, travel, games 0.4 | 0.5 (unknown service) |
-| financial_impact | 20 | bank, payments 1.0 · shopping 0.5 · travel 0.4 · others 0.2 | 0.5 |
-| breach_exposure | 10 | breach with passwords 1.0 · breach without passwords 0.6 · checked, none 0.0 | 0.3 (no check run) |
-| recency | 10 | last evidence ≤ 90 days 1.0 · ≤ 365 days 0.6 · older 0.3 | 0.5 (undated) |
-| uncertainty | 5 | 1.0 if not in catalog or one weak evidence item · else 0.0 | — |
+| recovery_dependency | 30 | user confirmed 100 · codes/reset seen 90 · only newsletters 20 · `user_denied` 0 is reserved and never produced (D1) | 50 |
+| sensitivity | 25 | email_cloud, bank, identity 100 · payments 90 · messaging, developer 70 · social 60 · shopping, travel, games_media 40 | 50 (unknown service) |
+| financial_impact | 20 | bank, payments 100 · shopping 50 · travel 40 · others 20 | 50 |
+| breach_exposure | 10 | breach with passwords 100 · without passwords 60 · checked, none 0 | 30 (`not_checked` or `unavailable`) |
+| recency | 10 | last non-breach evidence ≤ 90 days 100 · ≤ 365 days 60 · older 30 | 50 (undated; breach dates are not activity) |
+| uncertainty | 5 | 100 if not in catalog or every non-breach stream is weak (< 50) · else 0 · breach-only catalog accounts 0 | — |
 
 Levels: critical ≥ 70, high 50–69, medium 30–49, low < 30.
-Migration status never changes the score; migrated/closed/unrelated count as resolved.
-Every factor returns a one-sentence explanation. Factor points must sum to the score ±1.
+**Migration status never changes the score (D1)**; it changes only `status`, `resolved`, ranks, progress and pace.
+migrated/closed/unrelated count as resolved. Every factor returns a one-sentence explanation.
+Factor points must sum to the score ±1.
 
-**Golden test fixtures (must pass in C++ and Python tests):**
+**Golden test fixtures (pass in C++ and through `POST /api/analyze` in Python):**
 
 | Case | Values (rec, sens, fin, breach, recency, unc) | Score / level |
 |---|---|---|
-| Revolut, code email last week, no breach check | 0.9, 1.0, 1.0, 0.3, 1.0, 0 | 85 critical |
-| Unknown "NovaPay", one code SMS | 0.9, 0.5, 0.5, 0.3, 1.0, 1 | 68 high |
-| Spotify, one welcome email 2 years ago | 0.5, 0.4, 0.2, 0.3, 0.3, 0 | 35 medium |
+| Revolut, code email last week, no breach check | 90, 100, 100, 30, 100, 0 | 85 critical |
+| Unknown "NovaPay", one code SMS | 90, 50, 50, 30, 100, 100 | 68 high |
+| Spotify, one welcome email 2 years ago | 50, 40, 20, 30, 30, 0 | 35 medium |
 
 Document in `docs/risk-model.md` and the UI: "Heuristic prototype, not a validated risk model."
 
@@ -340,17 +400,26 @@ Two independent fields:
   `confidence_strength` uses correlated streams, never one item per email (section 2a item 8).
 - **Migration status** (user-set): pending, in_progress, migrated, closed, unrelated, needs_check.
 
-Discovery:
-1. Match the sender against the catalog (domain first, then display-name keywords). For email, match on
-   the **sender only**, never the subject.
+Discovery (as implemented, approved changes D5/D6):
+1. Email is matched on the **sender only**, never the subject, in this order: (a) a catalog domain (exact or
+   subdomain); (b) a sender on a personal free-mail domain is never matched — its display name is not trusted;
+   (c) `exact_names` from `config/services.json`: the whole normalised display name must equal the name
+   (ambiguous names such as Signal, Wise, Bolt, SEB, Steam, Uber, Booking, Discord, Telegram, DPD, Outlook,
+   Apple); (d) distinctive keywords as whole words. SMS: the sender ID by exact name or keyword; the SMS text by
+   distinctive keywords only (ambiguous names are never searched in text).
 2. Deduplicate by catalog id; unknown senders by registrable domain (email; handle `co.uk`, `com.au`, etc.)
-   or normalised alphanumeric sender (SMS).
-3. **Personal-mail filter:** senders on free-mail domains (gmail.com, icloud.com, me.com, outlook.com,
-   hotmail.com, live.com, yahoo.com, inbox.lv, proton.me, gmx.*) are people, not services, unless they
-   match the catalog. Unknown non-free-mail senders count only with account signals in the subject
-   (code, verify, confirm, password, reset, security, sign in, login, welcome, account).
-4. SMS evidence needs a code pattern (4–8 digits before masking → `has_code`) or a catalog match.
+   or normalised alphanumeric sender (SMS). The domain is read from `x@domain` or, for sanitised senders, from an
+   address-free `<domain>`.
+3. **Personal-mail filter:** senders on free-mail domains (`personal_domains`: gmail.com, googlemail.com,
+   icloud.com, me.com, mac.com, outlook.com, hotmail.com, live.com, msn.com, yahoo.com, inbox.lv, proton.me,
+   protonmail.com, gmx.*) are people and never become accounts; they count in `summary.ignored_personal`.
+   Unknown non-free-mail senders count only with account signals in the subject (code, verify, confirm, password,
+   reset, security, sign in, login, welcome, account); otherwise they count in `summary.ignored_unmatched`.
+4. SMS evidence needs a code (`has_code`: a code keyword and a 4–8 digit code before masking; a bare year such as
+   2026 is not a code) or a catalog match.
 5. Keep first and last evidence dates and counts per source.
+6. Streams are keyed by `(source, sender key)`: the address for `x@domain` senders, otherwise the whole
+   lower-cased sanitised sender (`person-…`, `number-…`, `Name <domain>`), so different people stay apart.
 
 ## 11. Security and privacy rules (MUST)
 

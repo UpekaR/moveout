@@ -108,6 +108,17 @@ std::string registrableDomain(const std::string& domainIn) {
     return lastTwo;
 }
 
+bool looksLikeDomain(const std::string& s) {
+    // "name.tld" or longer: ASCII letters, digits, '-' and '.', or masked digits (UTF-8 bytes),
+    // at least one dot that is neither first nor last. No spaces, no '@'.
+    if (s.empty() || s.front() == '.' || s.find('.') == std::string::npos) return false;
+    for (unsigned char c : s) {
+        const bool ok = isAlnum(static_cast<char>(c)) || c == '-' || c == '.' || c >= 0x80;
+        if (!ok) return false;
+    }
+    return true;
+}
+
 SenderParts parseSender(const std::string& senderIn) {
     SenderParts p;
     const std::string sender = trim(senderIn);
@@ -127,6 +138,11 @@ SenderParts parseSender(const std::string& senderIn) {
     if (at != std::string::npos) {
         std::string domain = toLower(trim(p.address.substr(at + 1)));
         while (!domain.empty() && (domain.back() == '.' || domain.back() == '>')) domain.pop_back();
+        p.domain = domain;
+    } else if (looksLikeDomain(p.address)) {
+        // Address-free form written by backend/sanitize.py: "Revolut <revolut.com>".
+        std::string domain = toLower(p.address);
+        while (!domain.empty() && domain.back() == '.') domain.pop_back();
         p.domain = domain;
     }
     return p;

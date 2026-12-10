@@ -8,7 +8,7 @@ re-checked at the end of Phase 5.
 
 - `include/moveout/account.hpp:25 — Account` — one object per potential account; it bundles identity, status, confirmations and the evidence it owns.
 - `include/moveout/engine.hpp:18 — Engine` — the facade object that `runCli` creates once per run to validate, discover, score, plan and report.
-- `src/discovery.cpp:51 — Discovery::discover` — creates `Account` objects (`std::make_unique<Account>`) from sanitized evidence and deduplicates them by id.
+- `src/discovery.cpp:53 — Discovery::discover` — creates `Account` objects (`std::make_unique<Account>`) from sanitized evidence and deduplicates them by id.
 
 ## 2. Encapsulation
 

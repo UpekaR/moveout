@@ -33,10 +33,15 @@ std::string registrableDomain(const std::string& domain);
 struct SenderParts {
     std::string displayName;  // trimmed, quotes removed
     std::string address;      // as given inside <...>, or the whole sender if it is an address
-    std::string domain;       // lower case part after the last '@', empty if none
+    std::string domain;       // lower case part after the last '@'; or the bracketed value itself when it
+                              // has no '@' but looks like a domain ("Revolut <revolut.com>"); else empty
 };
 
-// Splits "Revolut <no-reply@revolut.com>" into display name, address and domain.
+// True for "revolut.com", "mail.example.co.uk": letters, digits, '-', '.', masked digits; has an inner dot.
+bool looksLikeDomain(const std::string& s);
+
+// Splits "Revolut <no-reply@revolut.com>" or the sanitised "Revolut <revolut.com>" into display name,
+// address and domain.
 SenderParts parseSender(const std::string& sender);
 
 }  // namespace text

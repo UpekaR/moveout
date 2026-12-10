@@ -17,10 +17,12 @@ bool anyWordPrefix(const std::string& lower, std::initializer_list<const char*> 
     return false;
 }
 
-// Normalised sender used to group items into streams.
-std::string emailSenderKey(const text::SenderParts& p) {
-    if (!p.address.empty()) return text::toLower(p.address);
-    return text::toLower(p.displayName);
+// Normalised sender used to group items into streams. A real address ("no-reply@revolut.com") is the key.
+// Address-free senders from backend/sanitize.py ("person-kxqzvbtm <gmail.com>") use the whole sender, so
+// two different people on one free-mail domain stay separate streams.
+std::string emailSenderKey(const std::string& sender, const text::SenderParts& p) {
+    if (p.address.find('@') != std::string::npos) return text::toLower(p.address);
+    return text::toLower(text::trim(sender));
 }
 
 std::string smsSenderKey(const std::string& sender) {
@@ -69,7 +71,7 @@ DiscoveryResult Discovery::discover(const std::vector<RawEvidence>& evidence) co
             const Service* svc = catalog_.match(item.sender);  // sender only, never the subject
             if (svc) {
                 accountFor(svc->id, svc->name, svc->category, true)
-                    .addEvidence(std::make_unique<EmailEvidence>(emailSenderKey(parts), item.date, sig, item.hasCode));
+                    .addEvidence(std::make_unique<EmailEvidence>(emailSenderKey(item.sender, parts), item.date, sig, item.hasCode));
                 continue;
             }
             if (parts.domain.empty()) {
@@ -86,7 +88,7 @@ DiscoveryResult Discovery::discover(const std::vector<RawEvidence>& evidence) co
             }
             const std::string reg = text::registrableDomain(parts.domain);
             accountFor("u:" + reg, reg, "unknown", false)
-                .addEvidence(std::make_unique<EmailEvidence>(emailSenderKey(parts), item.date, sig, item.hasCode));
+                .addEvidence(std::make_unique<EmailEvidence>(emailSenderKey(item.sender, parts), item.date, sig, item.hasCode));
         } else if (item.source == "sms") {
             const Signal sig = classify(item.text, item.hasCode);
             const std::string key = smsSenderKey(item.sender);

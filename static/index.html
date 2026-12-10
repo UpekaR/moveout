@@ -43,7 +43,7 @@ h1{font-size:clamp(30px,4.4vw,48px);max-width:20ch}
     <div class="brand"><svg viewBox="0 0 26 26" aria-hidden="true"><rect x="3" y="7" width="20" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 7V5a5 5 0 0 1 10 0v2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="11" y="12" width="4" height="6" rx="1" fill="var(--y)" stroke="currentColor" stroke-width="1.5"/></svg>Move Out</div>
     <h1>Hand back your number before a stranger inherits your accounts</h1>
   </div>
-  <span class="pill"><i></i>Owner-verified · nothing stored</span>
+  <span class="pill"><i></i>Analysed on this computer · nothing saved to disk</span>
 </div></header>
 
 <style>
@@ -78,6 +78,7 @@ h1{font-size:clamp(30px,4.4vw,48px);max-width:20ch}
 .link{border:0;background:none;padding:0;font-size:13px;font-weight:600;text-decoration:underline;cursor:pointer;color:var(--ink);min-height:0}
 .ok{display:inline-flex;gap:8px;align-items:center;margin:0 0 14px;padding:6px 12px;border-radius:999px;background:#1f9d55;color:#fff;font-size:14px;font-weight:600}
 .ok::before{content:"";width:12px;height:7px;border:solid #fff;border-width:0 0 2.5px 2.5px;transform:rotate(-45deg) translateY(-2px)}
+.ok.sim{background:#b45309}.ok.sim::before{content:"!";width:auto;height:auto;border:0;transform:none;font-weight:700}
 .status.err{color:var(--crit)}
 @media(max-width:420px){.inrow{flex-wrap:wrap}.inrow .btn{flex:1}}
 @media(max-width:860px){.tool{grid-template-columns:minmax(0,1fr)}}
@@ -119,7 +120,7 @@ h1{font-size:clamp(30px,4.4vw,48px);max-width:20ch}
     <div class="field">
       <label class="lbl" for="when">Stops working on</label>
       <input id="when" type="date">
-      <p class="hint" id="whenH">Carriers usually hand a number to someone new after about 45 days.</p>
+      <p class="hint" id="whenH">Carriers may give a disconnected number to a new customer after a period that varies by country and carrier.</p>
     </div>
     <div class="drop" id="drop">
       <p id="dropP">Drop an <b>SMS backup (.xml)</b> from “SMS Backup &amp; Restore”, or an <b>email export (.mbox)</b> from Google Takeout.</p>
@@ -134,8 +135,8 @@ h1{font-size:clamp(30px,4.4vw,48px);max-width:20ch}
 
   <div class="read" aria-live="polite">
     <div class="count">
-      <div><small>Days left</small><b id="days">45</b></div>
-      <p id="countP">until the old number can belong to someone else.</p>
+      <div><small>Days left</small><b id="days">—</b></div>
+      <p id="countP">Run a scan to count the days until the old number stops working.</p>
     </div>
     <div class="meters" id="meters"><p class="empty">Load the sample data to see which accounts would follow your old number to its next owner.</p></div>
   </div>
@@ -168,10 +169,13 @@ h2{font-size:clamp(24px,3vw,32px)}
 </style>
 <section class="band" style="padding-top:0"><div class="wrap list">
   <div class="lhead"><h2 id="lt">Accounts to move</h2><div class="chips" id="chips"></div></div>
-  <div class="safe" id="safe">All critical and high-risk accounts are moved. It is safe to let the old one go.</div>
+  <div class="safe" id="safe">Every critical and high-risk account found is marked resolved. Discovery may be incomplete, so keep watching the old identifier for anything missed.</div>
+  <p class="why" id="nextA"></p>
   <div class="tools"><input id="q" type="search" placeholder="Search accounts" aria-label="Search accounts"><button class="btn" type="button" id="copy">Copy checklist</button><button class="btn" type="button" id="reset">Clear</button></div>
   <div id="list"><p class="empty">No accounts yet.</p></div>
-  <p class="hint" id="sampleNote" hidden>Sample data: 52 invented text messages created for this demo, not anyone’s real inbox.</p>
+  <p class="hint" id="sampleNote" hidden>Sample data — not a real scan.</p>
+  <p class="hint" id="ignored"></p>
+  <p class="hint" id="disc"></p>
 </div></section>
 
 <style>
@@ -187,100 +191,72 @@ footer{font-size:13px;color:var(--mut)}
   <h2>Why this matters</h2>
   <p style="margin-top:12px">When you change your number, the carrier eventually gives it to someone new. Any service that still texts login or reset codes to it now texts them to that stranger. The same happens when a university or employer deletes an email address that your accounts still use.</p>
   <div class="steps">
-    <div><b>Prove it’s yours, then scan</b><p>An email address is only scanned after its owner enters a code sent to it. SMS backups are read inside this tab, and codes are masked. Nothing is saved.</p></div>
+    <div><b>Prove it’s yours, then scan</b><p>An email address is only scanned after its owner enters a code sent to it. SMS backups are read inside this tab; digits and addresses are masked before analysis. Nothing is saved to disk.</p></div>
     <div><b>Rank by takeover risk</b><p>Banks, identity, email and payment accounts come first, because a reset code is enough to take them over.</p></div>
-    <div><b>Move, then let go</b><p>Each account tells you where to change the number or address. Tick it off. When the red and orange lists are empty, you are safe.</p></div>
+    <div><b>Move, then let go</b><p>Each account tells you where to change the number or address. Tick it off. When the red and orange lists are empty, the risky accounts we found are dealt with; discovery may still be incomplete.</p></div>
   </div>
 </div></section>
 <footer class="band" style="padding-block:20px"><div class="wrap">Move Out — class demo prototype. Detection uses sender names and message wording, so a real scan may miss some services.</div></footer>
 
 <script>
 {
+/* All security decisions (service, category, score, level, plan, progress) come from the C++ engine
+   through the server. This script only parses local files, masks them, posts them, and renders. */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const CATS={core:['Email & cloud account','critical'],bank:['Bank','critical'],pay:['Payments & crypto','critical'],id:['Identity & government','critical'],msg:['Messaging','high'],social:['Social media','high'],shop:['Shopping & delivery','medium'],move:['Transport & travel','medium'],fun:['Games & media','medium'],dev:['Work & developer','high'],breach:['Found in a data breach','high'],unknown:['Unrecognised sender','medium']};
 const RISK=['critical','high','medium','low'],RL={critical:'Critical',high:'High',medium:'Medium',low:'Low'};
-const C=[
-['google','Google','core','google|\\bG-\\d{6}','Google Account → Personal info → Phone and Email.','https://myaccount.google.com/'],
-['microsoft','Microsoft','core','microsoft|outlook|hotmail','Microsoft account → Security → Advanced security options.','https://account.microsoft.com/'],
-['apple','Apple ID','core','\\bapple\\b|icloud','Apple Account → Sign-In and Security.','https://account.apple.com/'],
-['swedbank','Swedbank','bank','swedbank','Internet bank → Settings → Contact details, or ask a branch.','https://www.swedbank.lv/'],
-['seb','SEB','bank','\\bSEB\\b','Internet bank → Settings → Personal data.','https://www.seb.lv/'],
-['citadele','Citadele','bank','citadele','Citadele app → Profile → Contact information.','https://www.citadele.lv/'],
-['luminor','Luminor','bank','luminor','Internet bank → Settings → Contact details.','https://www.luminor.lv/'],
-['revolut','Revolut','bank','revolut','Revolut app → Profile → Personal details → Phone.','https://www.revolut.com/'],
-['paypal','PayPal','pay','paypal','PayPal → Settings → Account → Phone numbers.','https://www.paypal.com/'],
-['wise','Wise','pay','\\bwise\\b','Wise → Settings → Personal details.','https://wise.com/'],
-['binance','Binance','pay','binance','Binance → Account → Security → Phone verification.','https://www.binance.com/'],
-['smartid','Smart-ID','id','smart-?id','Smart-ID app → Account. Re-verify if the number changes.','https://www.smart-id.com/'],
-['latvija','Latvija.lv / eParaksts','id','latvija\\.lv|e-?paraksts','Latvija.lv → My data → Contact information.','https://latvija.gov.lv/'],
-['whatsapp','WhatsApp','msg','whatsapp','WhatsApp → Settings → Account → Change number.','https://faq.whatsapp.com/'],
-['telegram','Telegram','msg','telegram','Telegram → Settings → tap your number → Change number.','https://telegram.org/faq'],
-['signal','Signal','msg','\\bsignal\\b','Signal → Settings → Account → Change phone number.','https://support.signal.org/'],
-['facebook','Facebook','social','facebook|\\bFB-\\d','Accounts Centre → Personal details → Contact info.','https://accountscenter.facebook.com/'],
-['instagram','Instagram','social','instagram','Accounts Centre → Personal details → Contact info.','https://accountscenter.instagram.com/'],
-['tiktok','TikTok','social','tiktok','TikTok → Settings → Account → Phone.','https://www.tiktok.com/'],
-['x','X (Twitter)','social','twitter|\\bx\\.com','X → Settings → Your account → Account information.','https://x.com/settings/account'],
-['linkedin','LinkedIn','social','linkedin','LinkedIn → Settings → Sign in and security.','https://www.linkedin.com/'],
-['github','GitHub','dev','github','GitHub → Settings → Emails, and check two-factor recovery.','https://github.com/settings/emails'],
-['ss','ss.lv','shop','ss\\.lv|ss\\.com','ss.lv → My profile → Contact details.','https://www.ss.lv/'],
-['omniva','Omniva','shop','omniva','Omniva app → Profile → Phone.','https://www.omniva.lv/'],
-['dpd','DPD','shop','\\bDPD\\b','DPD app → Profile → Contact details.','https://www.dpd.com/lv/'],
-['wolt','Wolt','shop','wolt','Wolt app → Profile → Settings → Phone.','https://wolt.com/'],
-['amazon','Amazon','shop','amazon','Amazon → Your account → Login and security.','https://www.amazon.com/'],
-['bolt','Bolt','move','\\bbolt\\b','Bolt app → Profile → Phone number.','https://bolt.eu/'],
-['uber','Uber','move','\\buber\\b','Uber app → Account → Manage account → Personal info.','https://www.uber.com/'],
-['airbaltic','airBaltic','move','airbaltic','airBaltic → My profile → Contact details.','https://www.airbaltic.com/'],
-['booking','Booking.com','move','booking\\.com|\\bbooking\\b','Booking.com → My account → Personal details.','https://www.booking.com/'],
-['steam','Steam','fun','steam','Steam → Account details → Manage phone number.','https://store.steampowered.com/account/'],
-['discord','Discord','fun','discord','Discord → User settings → My account → Phone.','https://discord.com/'],
-['spotify','Spotify','fun','spotify','Spotify → Account → Edit profile.','https://www.spotify.com/account/']
-].map(([id,name,cat,re,how,url])=>({id,name,cat,re:new RegExp(re,'i'),how,url}));
-const SMSCODE=/(code|kods|kodu|код|verif|OTP|PIN|parol|password|log ?in|apstiprin|sign in)/i,NUM=/\b\d{4,8}\b/,MAILCODE=/(code|verif|password|reset|security|sign.?in|log.?in|confirm|welcome|account)/i;
+try{localStorage.removeItem('moveout-done')}catch(e){}  // v0.1 status list was shared across identifiers
 
-let mode='phone',acc=new Map(),filter='all',q='',done=new Set();
-try{done=new Set(JSON.parse(localStorage.getItem('moveout-done')||'[]'))}catch(e){}
-const save=()=>{try{localStorage.setItem('moveout-done',JSON.stringify([...done]))}catch(e){}};
+let mode='phone',filter='all',q='';
+let analysis=null,aid='',asecret='',akind='',busyStates=false;
 const pad=n=>String(n).padStart(2,'0');
 const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
 const plus=n=>{const d=today();d.setDate(d.getDate()+n);return d};
-const fmt=d=>d.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+const fmt=s=>s?new Date(s+'T00:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'undated';
+const word=()=>mode==='phone'?'number':'address';
 $('#when').value=iso(plus(45));
 
-function setMode(m){
-  mode=m;$('#mPhone').setAttribute('aria-pressed',m==='phone');$('#mEmail').setAttribute('aria-pressed',m==='email');
-  const p=m==='phone';
-  $('#phoneFlow').hidden=!p;$('#emailFlow').hidden=p;
-  $('#sample').hidden=!p;
-  $('#dropP').innerHTML=p?'Drop an <b>SMS backup (.xml)</b> from “SMS Backup &amp; Restore”, or try the sample.':'Or drop an <b>email export (.mbox)</b> from Google Takeout to scan it in this browser.';
-  $('#whenH').textContent=p?'Carriers usually hand a number to someone new after about 45 days.':'Many universities delete student mail a few months to two years after graduation.';
-  $('#when').value=iso(plus(p?45:120));
-  render();
-}
-$('#mPhone').onclick=()=>setMode('phone');$('#mEmail').onclick=()=>setMode('email');
-$('#when').oninput=render;
+/* ---- has_code: same rules as backend/sanitize.py, computed before masking ---- */
+const NW='[^\\p{L}\\p{N}_]';
+const CAND=new RegExp('(?<![\\p{L}\\p{N}_])(\\d{3}[- ]\\d{3}|\\d{4,8})(?![\\p{L}\\p{N}_])','gu');
+const SMSKW=new RegExp('(?:^|'+NW+')(code|kods|kodu|код|verif|otp|pin|parol|password|log ?in|sign ?in|apstiprin)','iu');
+const EXPL=new RegExp('(?:^|'+NW+')(code|kods|kodu|код|otp|pin|passcode)(?![\\p{L}\\p{N}_])','iu');
+const MAILKW=/(\bcode\b|verification code|one-time|\botp\b|password|\breset|security code|sign-in code|sign in code)/i;
+const isYear=c=>c.length===4&&+c>=1900&&+c<=2099;  // a bare year such as 2026 is not a code
+const cands=t=>{const all=[...String(t||'').matchAll(CAND)].map(m=>m[1]);return[all.filter(c=>!isYear(c)),all.filter(isYear)]};
+const hasCodeSms=t=>{if(!SMSKW.test(t||''))return false;const[c,y]=cands(t);return c.length>0||(y.length>0&&EXPL.test(t))};
+const hasCodeEmail=s=>MAILKW.test(s||'')||cands(s)[0].length>0;
 
-function nameFrom(from){
-  const m=from.match(/^\s*"?([^"<]+?)"?\s*<([^>]+)>/);
-  if(m)return m[1].trim();
-  const at=from.match(/@([\w.-]+)/);return at?at[1]:from.trim();
+/* ---- masking before upload; the server sanitises everything again ---- */
+const EMAIL=/[\w.+'%-]+@[\w-]+(?:\.[\w-]+)+/g;
+const maskText=t=>String(t||'').replace(EMAIL,'[address]').replace(/\d/g,'•').replace(/\s+/g,' ').trim().slice(0,300);
+const SALT=Array.from(crypto.getRandomValues(new Uint32Array(2)));
+function token(v){  // salted letters-only token: keeps different people apart, reveals nothing, no digits
+  let h1=0x811c9dc5^SALT[0],h2=0x01000193^SALT[1];
+  for(const ch of String(v).toLowerCase()){const c=ch.codePointAt(0);h1=Math.imul(h1^c,16777619);h2=Math.imul(h2^c,2246822519)}
+  let out='';for(const h of[h1>>>0,h2>>>0])for(let i=0;i<4;i++)out+=String.fromCharCode(97+((h>>>(i*8))&255)%26);
+  return out;
 }
-function add(m){
-  const hay=m.kind==='email'?m.from:m.from+' '+m.text;
-  const isCode=m.kind==='sms'?SMSCODE.test(m.text)&&NUM.test(m.text):MAILCODE.test(m.text);
-  let svc=C.find(s=>s.re.test(hay));
-  if(!svc){
-    if(!isCode)return;
-    const nm=(m.kind==='email'?nameFrom(m.from):m.from.trim())||'Unknown sender';
-    svc={id:'u:'+nm.toLowerCase(),name:nm,cat:'unknown',how:'Find out which service this is, sign in and replace the old '+(mode==='phone'?'number':'address')+'.',url:''};
-  }
-  let a=acc.get(svc.id);
-  if(!a){a={...svc,n:0,codes:0,first:m.date,last:m.date,snip:''};acc.set(svc.id,a)}
-  a.n++;if(isCode)a.codes++;
-  if(m.date<a.first)a.first=m.date;if(m.date>=a.last)a.last=m.date;
-  if(!a.snip||isCode)a.snip=m.text.replace(/\d/g,'•').replace(/\s+/g,' ').slice(0,96);
+const digitsOf=s=>String(s||'').replace(/\D/g,'');
+function ownNumber(raw){const a=digitsOf(raw),b=digitsOf(identifier());return a.length>=6&&b.length>=6&&(a===b||a.endsWith(b.slice(-8))||b.endsWith(a.slice(-8)))}
+function identifier(){return mode==='phone'?$('#ident').value.trim():(verified||$('#em').value.trim())}
+function smsSender(raw){
+  const s=String(raw||'').trim();
+  if(/^[\d+\s\-().]+$/.test(s)&&/\d/.test(s)){if(ownNumber(s))return null;return 'number-'+token(digitsOf(s))}
+  return s.replace(EMAIL,'[address]').replace(/\d/g,'•').slice(0,64)||'Unknown sender';
 }
+function emailSender(from){
+  const m=String(from||'').match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>/),addr=(m?m[2]:(String(from).match(EMAIL)||[''])[0]).trim();
+  const name=(m?m[1]:'').replace(/[<>"]/g,'').replace(EMAIL,'').replace(/\d/g,'•').trim().slice(0,64);
+  if(!addr.includes('@'))return name||null;
+  const me=identifier().toLowerCase();
+  if(me&&addr.toLowerCase()===me)return null;  // mail you sent yourself is not a service
+  const domain=addr.split('@').pop().replace(/\d/g,'•');
+  return (name?'"'+name+'" ':'')+'<h'+token(addr)+'@'+domain+'>';  // mailbox name replaced, domain kept
+}
+
+/* ---- file parsing (stays in this tab until masked) ---- */
 function decodeMime(s){
   return s.replace(/=\?([\w-]+)\?([BQ])\?([^?]*)\?=/gi,(_,cs,enc,txt)=>{
     try{
@@ -289,37 +265,71 @@ function decodeMime(s){
     }catch(e){return txt}
   });
 }
+function smsItem(from,body,when){
+  const sender=smsSender(from);if(sender===null)return null;
+  return {source:'sms',sender,text:maskText(body),date:when?iso(when):null,has_code:hasCodeSms(body)};
+}
 function parseSmsXml(text){
-  const d=new DOMParser().parseFromString(text,'text/xml');
-  const els=[...d.getElementsByTagName('sms')];let n=0;
-  for(const el of els){
+  const d=new DOMParser().parseFromString(text,'text/xml');const out=[];
+  for(const el of d.getElementsByTagName('sms')){
     const t=+el.getAttribute('date');
-    add({kind:'sms',from:el.getAttribute('address')||'',text:el.getAttribute('body')||'',date:new Date(isFinite(t)&&t>0?t:Date.now())});n++;
+    out.push(smsItem(el.getAttribute('address')||'',el.getAttribute('body')||'',isFinite(t)&&t>0?new Date(t):null));
   }
-  return n;
+  return out;
 }
 function parseMbox(text){
-  const parts=text.split(/\r?\n(?=From [^\r\n]*\r?\n)/);let n=0;
+  const parts=text.split(/\r?\n(?=From [^\r\n]*\r?\n)/),out=[];
   for(const p of parts){
     const head=p.slice(0,8000).split(/\r?\n\r?\n/)[0].replace(/\r?\n[ \t]+/g,' ');
     const get=h=>(head.match(new RegExp('^'+h+':[ \\t]*(.*)$','mi'))||[])[1]||'';
     const from=decodeMime(get('From'));if(!from)continue;
-    const dt=new Date(get('Date'));
-    add({kind:'email',from,text:decodeMime(get('Subject')),date:isNaN(dt)?new Date():dt});n++;
+    const subject=decodeMime(get('Subject')),dt=new Date(get('Date'));
+    const sender=emailSender(from);
+    out.push(sender===null?null:{source:'email',sender,text:maskText(subject),date:isNaN(dt)?null:iso(dt),has_code:hasCodeEmail(subject)});
   }
-  return n;
+  return out;
 }
+
+/* ---- server ---- */
+let token_='',verified='';
+const say=(t,err)=>{const s=$('#status');s.textContent=t;s.classList.toggle('err',!!err)};
+async function api(path,body,method,extra){
+  let r;
+  const headers=Object.assign({'Content-Type':'application/json'},token_?{Authorization:'Bearer '+token_}:{},extra||{});
+  try{r=await fetch(path,{method:method||(body?'POST':'GET'),headers,body:body?JSON.stringify(body):undefined})}
+  catch(e){throw new Error('The Move Out server is not reachable. Start it with: uvicorn backend.server:app')}
+  let j={};try{j=await r.json()}catch(e){}
+  if(r.status===401&&token_){token_='';$('#s3').hidden=true}
+  if(!r.ok){
+    const d=j.detail;
+    throw new Error(typeof d==='string'?d:Array.isArray(d)&&d[0]&&d[0].msg?'Invalid input: '+d[0].msg:'Server error '+r.status);
+  }
+  return j;
+}
+function setAnalysis(a,id,secret,kind){analysis=a;aid=id;asecret=secret||'';akind=kind;filter='all';render()}
+async function analyseItems(items,synthetic,file){
+  const dropped=items.filter(x=>x===null).length;
+  let ev=items.filter(Boolean);
+  if(ev.length>20000)ev=ev.slice(-20000);
+  if(!ev.length)throw new Error('No usable messages found'+(file?' in '+file:'')+'.');
+  const j=await api('/api/analyze',{identifier_type:mode,identifier:identifier()||null,deadline:$('#when').value||null,synthetic,evidence:ev});
+  setAnalysis(j.analysis,j.analysis_id,j.owner_secret,synthetic?'demo':'import');
+  return {sent:ev.length,dropped};
+}
+async function busy(btn,label,fn){const old=btn.textContent;btn.disabled=true;btn.textContent=label;try{await fn()}catch(e){say(e.message,true)}finally{btn.disabled=false;btn.textContent=old}}
+
 async function scan(file){
-  const t0=performance.now();$('#status').textContent='Reading '+file.name+'…';
+  const t0=performance.now();say('Reading '+file.name+'…');
   try{
-    const text=await file.text();acc=new Map();
+    const text=await file.text();
     const isXml=/<smses|<sms\s/i.test(text.slice(0,4000));
     if(isXml&&mode!=='phone')setMode('phone');
-    const n=isXml?parseSmsXml(text):parseMbox(text);
+    const items=isXml?parseSmsXml(text):parseMbox(text);
     $('#sampleNote').hidden=true;
-    $('#status').textContent='Scanned '+n.toLocaleString()+' messages from '+file.name+' in '+((performance.now()-t0)/1000).toFixed(1)+' s. Nothing left this tab.';
-    render();
-  }catch(e){$('#status').textContent='Could not read that file. Try an SMS Backup & Restore .xml or an .mbox export.'}
+    say('Masked '+items.length.toLocaleString()+' messages; analysing…');
+    const r=await analyseItems(items,false,file.name);
+    say('Analysed '+r.sent.toLocaleString()+' masked messages from '+file.name+' in '+((performance.now()-t0)/1000).toFixed(1)+' s'+(r.dropped?' ('+r.dropped+' sent by you were skipped)':'')+'. Digits and addresses were masked before upload.');
+  }catch(e){say(e.message||'Could not read that file. Try an SMS Backup & Restore .xml or an .mbox export.',true)}
 }
 $('#file').onchange=e=>{const f=e.target.files[0];if(f)scan(f);e.target.value=''};
 const drop=$('#setup');
@@ -345,109 +355,112 @@ const SAMPLE=[
 ['Elisa','Elisa: jusu rekins 9.99 EUR ir sagatavots.',20],['Rimi','Rimi: Jusu Mans Rimi atlaides sogad!',7],['Uber','Your Uber code: 4471. Never share this code.',400],
 ['Amazon','Amazon: 728194 is your one-time password. Don’t share it.',230],['LinkedIn','Your LinkedIn verification code is 551209.',140]
 ];
-$('#sample').onclick=()=>{
+$('#sample').onclick=e=>busy(e.currentTarget,'Loading…',async()=>{
   if(mode!=='phone')setMode('phone');
-  acc=new Map();const now=today();
-  SAMPLE.forEach(([from,text,ago],i)=>{const d=new Date(now);d.setDate(d.getDate()-ago);d.setHours(9+i%10,(i*7)%60);add({kind:'sms',from,text,date:d})});
-  $('#sampleNote').hidden=false;$('#sampleNote').textContent='Sample data: '+SAMPLE.length+' invented text messages created for this demo, not anyone’s real inbox.';
-  $('#status').textContent='Scanned '+SAMPLE.length+' sample messages in this tab. Codes are masked; nothing was uploaded.';
-  render();
-};
+  const now=today();
+  const items=SAMPLE.map(([from,text,ago])=>{const d=new Date(now);d.setDate(d.getDate()-ago);return smsItem(from,text,d)});
+  await analyseItems(items,true);
+  $('#sampleNote').hidden=false;$('#sampleNote').textContent='Sample data — not a real scan: '+SAMPLE.length+' invented text messages created for this demo.';
+  say('Analysed '+SAMPLE.length+' sample messages. Codes were masked before upload.');
+});
 
-/* ---- server: email code verification, breach check, inbox scan ---- */
-let token='',verified='';
-const say=(t,err)=>{const s=$('#status');s.textContent=t;s.classList.toggle('err',!!err)};
-async function api(path,body){
-  let r;
-  try{r=await fetch(path,{method:body?'POST':'GET',headers:Object.assign({'Content-Type':'application/json'},token?{Authorization:'Bearer '+token}:{}),body:body?JSON.stringify(body):undefined})}
-  catch(e){throw new Error('The Move Out server is not reachable. Start it with: uvicorn backend.server:app')}
-  let j={};try{j=await r.json()}catch(e){}
-  if(r.status===401&&token){token='';$('#s3').hidden=true}
-  if(!r.ok)throw new Error(typeof j.detail==='string'?j.detail:'Server error '+r.status);
-  return j;
-}
-async function busy(btn,label,fn){const old=btn.textContent;btn.disabled=true;btn.textContent=label;try{await fn()}catch(e){say(e.message,true)}finally{btn.disabled=false;btn.textContent=old}}
 async function sendCode(){
   const em=$('#em').value.trim();
   if(!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(em)){say('Enter a valid email address first.',true);$('#em').focus();return}
   const j=await api('/api/start',{email:em});
   $('#s2').hidden=false;$('#code').value='';$('#code').focus();
-  say(j.dev?'Dev mode: no mail server is set up, so the code was printed in the server terminal.':'Code sent to '+em+'. Check your inbox and spam folder.');
+  say(j.verification==='simulated'?'Simulated verification: no mail server is set up, so the code was printed in the server terminal. This does not prove you own the address.':'Code sent to '+em+'. Check your inbox and spam folder.');
 }
 $('#send').onclick=e=>busy(e.currentTarget,'Sending…',sendCode);
 $('#resend').onclick=()=>busy($('#send'),'Sending…',sendCode);
 $('#em').onkeydown=e=>{if(e.key==='Enter')$('#send').click()};
 $('#verify').onclick=e=>busy(e.currentTarget,'Checking…',async()=>{
   const j=await api('/api/verify',{email:$('#em').value.trim(),code:$('#code').value});
-  token=j.token;verified=j.email;
-  $('#s2').hidden=true;$('#s3').hidden=false;$('#okline').textContent='Verified: '+j.email+' · access for 30 min';
+  token_=j.token;verified=j.email;
+  $('#s2').hidden=true;$('#s3').hidden=false;
+  const sim=j.verification==='simulated';
+  $('#okline').classList.toggle('sim',sim);
+  $('#okline').textContent=sim?'Simulated verification — ownership not proven · '+j.email+' · 30 min':'Ownership verified: '+j.email+' · access for 30 min';
   $('#em').disabled=true;$('#send').disabled=true;
-  say('Access granted. Choose how to find the places this address is used.');
+  say(sim?'Simulated verification only: this does not prove you own the address. Choose how to find the places it is used.':'Access granted. Choose how to find the places this address is used.');
 });
 $('#code').onkeydown=e=>{if(e.key==='Enter')$('#verify').click()};
-function freshScan(){if(acc.size&&!acc.__email)acc=new Map();acc.__email=true}
 $('#breach').onclick=e=>busy(e.currentTarget,'Checking…',async()=>{
-  const j=await api('/api/breaches');freshScan();
-  j.breaches.forEach(b=>{
-    const known=C.find(s=>s.re.test(b.name+' '+b.domain));
-    const id=known?known.id:'b:'+(b.domain||b.name).toLowerCase();
-    let a=acc.get(id);const d=new Date((b.date||'2000-01-01')+'T00:00:00');
-    if(!a){a=known?{...known,n:0,codes:0,first:d,last:d,snip:''}:{id,name:b.title||b.name,cat:'breach',how:'Sign in, change the email address and set a new password.',url:b.domain?'https://'+b.domain:'',n:0,codes:0,first:d,last:d,snip:''};acc.set(id,a)}
-    a.breach=b;if(d>a.last)a.last=d;
-  });
-  say(j.breaches.length?'Found '+verified+' in '+j.breaches.length+' data breach'+(j.breaches.length>1?'es':'')+'. Each one means an account existed there.':'Good news: '+verified+' was not found in any known data breach.');
-  render();
+  const j=await api('/api/breaches');
+  setAnalysis(j.analysis,j.analysis_id,'','live');$('#sampleNote').hidden=true;
+  say(j.breaches.length?'Found '+verified+' in '+j.breaches.length+' data breach'+(j.breaches.length>1?'es':'')+'. Each one means an account existed there.':'Checked: '+verified+' was not found in any known data breach.');
 });
 $('#inbox').onclick=e=>busy(e.currentTarget,'Scanning…',async()=>{
   const pw=$('#apw').value.trim();if(!pw){say('Enter an app password for your mailbox first.',true);$('#apw').focus();return}
   say('Reading sender and subject lines from your mailbox. This can take a minute…');
-  const j=await api('/api/inbox',{app_password:pw});$('#apw').value='';freshScan();
-  const before=acc.size;
-  j.messages.forEach(m=>add({kind:'email',from:m.from||'',text:m.subject||'',date:m.date?new Date(m.date):new Date()}));
-  say('Scanned '+j.count.toLocaleString()+' emails. Found '+(acc.size-before)+' new places this address is used.');
-  render();
+  let j;try{j=await api('/api/inbox',{app_password:pw,deadline:$('#when').value||null})}finally{$('#apw').value=''}
+  setAnalysis(j.analysis,j.analysis_id,'','live');$('#sampleNote').hidden=true;
+  say('Scanned '+j.scanned.toLocaleString()+' emails; '+j.kept.toLocaleString()+' were analysed. Found '+j.analysis.summary.total+' potential accounts.');
 });
 
-function riskOf(a){return CATS[a.cat][1]}
-function why(a){
-  const r=riskOf(a),w=mode==='phone'?'number':'address';
-  if(a.breach)return 'This address is in a leaked database from this site, so an account exists there. Move it and change that password.';
-  if(a.codes&&(r==='critical'||r==='high'))return 'Sends login or reset codes to this '+w+'. Whoever gets it next could reset the account.';
-  if(a.codes)return 'Sends codes to this '+w+'; a new owner could sign in as you.';
-  return 'Contacts you on this '+w+'; update it so messages don’t reach a stranger.';
+/* ---- status updates: the engine re-runs on the stored evidence ---- */
+async function setStatus(id,checked){
+  if(!analysis||busyStates)return;
+  busyStates=true;
+  const states={};
+  for(const a of analysis.accounts)states[a.id]={status:a.status,confirmed_active:a.confirmed_active,confirmed_dependency:a.confirmed_dependency};
+  states[id].status=checked?'migrated':'pending';
+  try{
+    const j=await api('/api/analysis/'+encodeURIComponent(aid)+'/states',{user_states:states},'PUT',asecret?{'X-Analysis-Secret':asecret}:{});
+    analysis=j.analysis;
+  }catch(e){say(e.message,true)}
+  finally{busyStates=false;render()}
 }
+
 function render(){
-  const w=$('#when').value,end=w?new Date(w+'T00:00:00'):null;
-  const days=end?Math.ceil((end-today())/864e5):null;
-  $('#days').textContent=days===null?'—':Math.max(days,0);
-  $('#countP').textContent=days===null?'Pick the date the old one stops working.':days<=0?'The old '+(mode==='phone'?'number':'address')+' may already belong to someone else.':'until the old '+(mode==='phone'?'number':'address')+' can belong to someone else.';
-  const list=[...acc.values()];
-  const by={};RISK.forEach(r=>by[r]=list.filter(a=>riskOf(a)===r));
-  if(!list.length){$('#meters').innerHTML='<p class="empty">Load the sample data or drop a backup file to see which accounts would follow your old '+(mode==='phone'?'number':'address')+' to its next owner.</p>'}
-  else{
-    const urgent=[...by.critical,...by.high],left=urgent.filter(a=>!done.has(a.id)).length;
-    $('#meters').innerHTML=RISK.filter(r=>by[r].length).map(r=>{const t=by[r].length,d=by[r].filter(a=>done.has(a.id)).length;
-      return '<div class="m"><span class="r-'+r+'" style="font-weight:600">'+RL[r]+'</span><div class="bar" title="'+d+' of '+t+' moved"><span style="width:100%;background:currentColor;opacity:.22" class="r-'+r+'"></span><span style="width:'+(d/t*100)+'%;background:currentColor" class="r-'+r+'"></span></div><output>'+d+'/'+t+'</output></div>'}).join('')+
-      '<div class="verdict">'+(left?left+' critical or high-risk account'+(left>1?'s':'')+' still point to the old '+(mode==='phone'?'number':'address')+(days>0?' · about '+Math.max(1,Math.ceil(left/Math.max(days/7,1)))+' per week to finish in time':'')+'.':'Every critical and high-risk account is moved.')+'</div>';
+  const a=analysis,s=a&&a.summary;
+  const days=s?s.days_remaining:null;
+  $('#days').textContent=days===null||days===undefined?'—':Math.max(days,0);
+  $('#countP').textContent=!s?'Run a scan to count the days until the old '+word()+' stops working.':days===null?'No date set: pick the date the old one stops working, then scan again.':days<=0?'The old '+word()+' may already belong to someone else.':'until the old '+word()+' can belong to someone else.';
+  const list=a?a.accounts:[];
+  if(!list.length){
+    $('#meters').innerHTML='<p class="empty">'+(a?'No potential accounts were found. Discovery may be incomplete.':'Load the sample data or drop a backup file to see which accounts would follow your old '+word()+' to its next owner.')+'</p>';
+  }else{
+    const t=s.total,urgent=s.unresolved_critical+s.unresolved_high;
+    $('#meters').innerHTML=RISK.filter(r=>s.by_level[r]).map(r=>'<div class="m"><span class="r-'+r+'" style="font-weight:600">'+RL[r]+'</span><div class="bar"><span style="width:'+(s.by_level[r]/t*100)+'%;background:currentColor" class="r-'+r+'"></span></div><output>'+s.by_level[r]+'</output></div>').join('')+
+      '<div class="m"><span style="font-weight:600">Progress</span><div class="bar" title="'+s.resolved+' of '+t+' resolved"><span style="width:'+s.progress_pct+'%;background:var(--ink)"></span></div><output>'+s.progress_pct+'%</output></div>'+
+      '<div class="verdict">'+(urgent?urgent+' critical or high-risk account'+(urgent>1?'s':'')+' still point to the old '+word()+(s.pace_per_week!==null&&s.pace_per_week!==undefined?' · about '+s.pace_per_week+' per week to finish in time':'')+'.':'Every critical and high-risk account found is resolved.')+'</div>';
   }
-  $('#safe').classList.toggle('on',list.length>0&&[...by.critical,...by.high].every(a=>done.has(a.id)));
-  $('#chips').innerHTML=[['all','All',list.length],...RISK.filter(r=>by[r].length).map(r=>[r,RL[r],by[r].length])].map(([k,l,n])=>'<button class="chip" type="button" data-f="'+k+'" aria-pressed="'+(filter===k)+'">'+l+' '+n+'</button>').join('');
+  $('#safe').classList.toggle('on',!!s&&list.length>0&&s.unresolved_critical+s.unresolved_high===0);
+  $('#nextA').textContent=a?a.next_action:'';
+  $('#ignored').textContent=s?s.ignored_personal+' personal emails and '+s.ignored_unmatched+' unrelated senders were not counted as accounts.':'';
+  $('#disc').textContent=a?a.disclaimer:'';
+  $('#chips').innerHTML=!s?'':[['all','All',list.length],...RISK.filter(r=>s.by_level[r]).map(r=>[r,RL[r],s.by_level[r]])].map(([k,l,n])=>'<button class="chip" type="button" data-f="'+k+'" aria-pressed="'+(filter===k)+'">'+l+' '+n+'</button>').join('');
   const qq=q.trim().toLowerCase();
-  const shown=RISK.flatMap(r=>by[r].sort((a,b)=>b.codes-a.codes||b.last-a.last)).filter(a=>(filter==='all'||riskOf(a)===filter)&&(!qq||a.name.toLowerCase().includes(qq)||CATS[a.cat][0].toLowerCase().includes(qq)));
-  $('#list').innerHTML=!list.length?'<p class="empty">No accounts yet.</p>':!shown.length?'<p class="empty">No accounts match.</p>':shown.map(a=>{const r=riskOf(a),dn=done.has(a.id);
-    return '<div class="acc'+(dn?' done':'')+'"><input type="checkbox" data-id="'+esc(a.id)+'" '+(dn?'checked':'')+' aria-label="Mark '+esc(a.name)+' as moved"><div><h3>'+esc(a.name)+' <span class="tag r-'+r+'">'+RL[r]+'</span> <span class="cat">'+esc(CATS[a.cat][0])+'</span></h3>'+
-      '<p class="ev">'+[a.n?a.n+' message'+(a.n>1?'s':'')+(a.codes?', '+a.codes+' with a code':'')+' · last '+fmt(a.last):'',a.breach?'Data breach '+esc(a.breach.date||'')+' · leaked: '+esc((a.breach.classes||[]).slice(0,4).join(', ')):''].filter(Boolean).join('<br>')+'</p><p class="why">'+esc(why(a))+'</p><p class="why"><b>How:</b> '+esc(a.how)+'</p>'+(a.snip?'<span class="snip">'+esc(a.snip)+'</span>':'')+'</div>'+
-      (a.url?'<a class="go" href="'+esc(a.url)+'" target="_blank" rel="noopener">Open site ↗</a>':'<span></span>')+'</div>'}).join('');
-  $('#lt').textContent=list.length?list.length+' accounts tied to your old '+(mode==='phone'?'number':'address'):'Accounts to move';
+  const shown=[...list].sort((x,y)=>x.priority_rank-y.priority_rank).filter(x=>(filter==='all'||x.level===filter)&&(!qq||x.name.toLowerCase().includes(qq)||x.category.toLowerCase().includes(qq)));
+  $('#list').innerHTML=!list.length?'<p class="empty">No accounts yet.</p>':!shown.length?'<p class="empty">No accounts match.</p>':shown.map(x=>{
+    const ev=x.evidence.map(e=>e.source==='breach'?'data breach '+fmt(e.last):e.source+' ×'+e.count+(e.has_code?' with codes':'')+', last '+fmt(e.last)).join(' · ');
+    const top=[...x.factors].sort((f,g)=>g.points_hundredths-f.points_hundredths).slice(0,2).map(f=>f.explanation);
+    return '<div class="acc'+(x.resolved?' done':'')+'"><input type="checkbox" data-id="'+esc(x.id)+'" '+(x.resolved?'checked':'')+(busyStates?' disabled':'')+' aria-label="Mark '+esc(x.name)+' as moved"><div><h3>'+esc(x.name)+' <span class="tag r-'+esc(x.level)+'">'+RL[x.level]+' · '+x.score+'/100</span> <span class="cat">'+esc(x.category.replace(/_/g,' '))+'</span></h3>'+
+      '<p class="ev">'+esc(x.confidence.replace(/_/g,' '))+' · '+esc(x.confidence_strength)+' confidence · '+esc(ev)+'</p>'+
+      top.map(t=>'<p class="why">'+esc(t)+'</p>').join('')+'<p class="why"><b>Next:</b> '+esc(x.recommendation)+'</p>'+(x.how?'<p class="why"><b>How:</b> '+esc(x.how)+'</p>':'')+'</div>'+
+      (x.url?'<a class="go" href="'+esc(x.url)+'" target="_blank" rel="noopener">Open site ↗</a>':'<span></span>')+'</div>'}).join('');
+  $('#lt').textContent=list.length?list.length+' potential accounts tied to your old '+word():'Accounts to move';
 }
+function setMode(m){
+  mode=m;$('#mPhone').setAttribute('aria-pressed',m==='phone');$('#mEmail').setAttribute('aria-pressed',m==='email');
+  const p=m==='phone';
+  $('#phoneFlow').hidden=!p;$('#emailFlow').hidden=p;
+  $('#sample').hidden=!p;
+  $('#dropP').innerHTML=p?'Drop an <b>SMS backup (.xml)</b> from “SMS Backup &amp; Restore”, or try the sample.':'Or drop an <b>email export (.mbox)</b> from Google Takeout. Digits and addresses are masked before upload.';
+  $('#whenH').textContent=p?'Carriers may give a disconnected number to a new customer after a period that varies by country and carrier.':'Some providers and institutions delete addresses; some may later reissue them. Either way, password resets sent there stop reaching you.';
+  $('#when').value=iso(plus(p?45:120));
+  render();
+}
+$('#mPhone').onclick=()=>setMode('phone');$('#mEmail').onclick=()=>setMode('email');
 $('#chips').onclick=e=>{const b=e.target.closest('[data-f]');if(b){filter=b.dataset.f;render()}};
-$('#list').onchange=e=>{const id=e.target.dataset.id;if(!id)return;e.target.checked?done.add(id):done.delete(id);save();render()};
+$('#list').onchange=e=>{const id=e.target.dataset.id;if(id)setStatus(id,e.target.checked)};
 $('#q').oninput=e=>{q=e.target.value;render()};
-$('#reset').onclick=()=>{acc=new Map();done.clear();save();filter='all';q='';$('#q').value='';$('#sampleNote').hidden=true;$('#status').textContent='Cleared. Nothing scanned yet.';render()};
+$('#reset').onclick=()=>{analysis=null;aid='';asecret='';akind='';filter='all';q='';$('#q').value='';$('#sampleNote').hidden=true;say('Cleared. Nothing scanned yet.');render()};
 $('#copy').onclick=async()=>{
-  const list=RISK.flatMap(r=>[...acc.values()].filter(a=>riskOf(a)===r));
+  const list=analysis?[...analysis.accounts].sort((x,y)=>x.priority_rank-y.priority_rank):[];
   if(!list.length){$('#copy').textContent='Nothing to copy';setTimeout(()=>$('#copy').textContent='Copy checklist',1500);return}
-  const txt='Move Out checklist\n'+list.map(a=>(done.has(a.id)?'[x] ':'[ ] ')+a.name+' ('+RL[riskOf(a)]+') — '+a.how).join('\n');
+  const txt='Move Out checklist (potential accounts; discovery may be incomplete)\n'+list.map(x=>(x.resolved?'[x] ':'[ ] ')+x.name+' ('+RL[x.level]+', '+x.score+'/100) — '+(x.how||x.recommendation)).join('\n');
   try{await navigator.clipboard.writeText(txt);$('#copy').textContent='Copied'}catch(e){$('#copy').textContent='Copy blocked'}
   setTimeout(()=>$('#copy').textContent='Copy checklist',1500);
 };
