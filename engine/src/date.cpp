@@ -84,6 +84,12 @@ std::string Date::iso() const {
     return buf;
 }
 
+std::string Date::display() const {
+    static const char* const kMonths[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                          "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+    return std::to_string(day_) + " " + kMonths[month_ - 1] + " " + std::to_string(year_);
+}
+
 bool Date::operator<(const Date& o) const { return dayNumber() < o.dayNumber(); }
 bool Date::operator==(const Date& o) const {
     return year_ == o.year_ && month_ == o.month_ && day_ == o.day_;

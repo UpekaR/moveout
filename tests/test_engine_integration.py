@@ -35,7 +35,8 @@ def test_happy_path_returns_every_required_key(client):
                           "text": "Your verification code", "date": ago(7), "has_code": True}])
     assert r.status_code == 200, r.text
     body = r.json()
-    assert set(body) == {"analysis_id", "owner_secret", "analysis"}
+    assert set(body) == {"analysis_id", "owner_secret", "dropped_self_sent", "analysis"}
+    assert body["dropped_self_sent"] is None  # counted for live scans only
     for key in REQUIRED_KEYS:
         assert key in body["analysis"]
     assert body["analysis"]["disclaimer"].startswith("Heuristic prototype. Discovery may be incomplete.")

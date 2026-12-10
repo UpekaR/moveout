@@ -24,18 +24,22 @@ import logging
 import re
 import secrets
 import smtplib
+import sys
 import time
 import urllib.error
+from contextlib import asynccontextmanager
 import urllib.parse
 import urllib.request
 from datetime import date
 from email.header import decode_header, make_header
 from email.message import EmailMessage
-from email.utils import parsedate_to_datetime
+from email.utils import parseaddr, parsedate_to_datetime
 from typing import Literal
 
 from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from backend import sanitize, settings
@@ -66,7 +70,54 @@ ENGINE = EngineClient()
 STORE = AnalysisStore()
 log = logging.getLogger("moveout.server")
 
-app = FastAPI(title="Move Out", docs_url=None, redoc_url=None)
+@asynccontextmanager
+async def lifespan(_app):
+    for w in startup_warnings():
+        log.warning(w)
+        print("WARNING:", w, flush=True)
+    yield
+
+
+app = FastAPI(title="Move Out", docs_url=None, redoc_url=None, lifespan=lifespan)
+
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+       "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["Content-Security-Policy"] = CSP
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Frame-Options"] = "DENY"
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    """Pydantic's default 422 body echoes the submitted value (it could be an address or a password).
+    Return the field and the rule only."""
+    parts = []
+    for err in exc.errors()[:3]:
+        loc = ".".join(str(x) for x in err.get("loc", ()) if x != "body")
+        parts.append(f"{loc or 'request'}: {err.get('msg', 'invalid')}")
+    return JSONResponse(status_code=422, content={"detail": "Invalid request. " + "; ".join(parts)})
+
+
+def startup_warnings(argv: list | None = None) -> list:
+    """Privacy-relevant configuration warnings (never prints the secret itself)."""
+    warnings = []
+    if not settings.SECRET_FROM_ENV:
+        warnings.append("MOVEOUT_SECRET not set: anonymous sender keys reset on restart. Set it in .env.")
+    args = list(sys.argv if argv is None else argv)
+    host = args[args.index("--host") + 1] if "--host" in args and args.index("--host") + 1 < len(args) else "127.0.0.1"
+    if DEV and host not in ("127.0.0.1", "localhost", "::1"):
+        warnings.append("Development mode (no SMTP) on a non-loopback host: simulated verification is refused "
+                        "for remote clients; use 127.0.0.1.")
+    return warnings
 
 
 # ---------- helpers ----------
@@ -104,6 +155,12 @@ def sweep() -> None:
 
 def client_ip(req: Request) -> str:
     return req.client.host if req.client else "?"
+
+
+def limit_ip(req: Request, name: str, message: str) -> None:
+    count, window = settings.RATE_LIMITS[name]
+    if not allow(name + "-ip:" + client_ip(req), count, window):
+        raise HTTPException(429, message)
 
 
 def is_local_client(req: Request) -> bool:
@@ -229,7 +286,35 @@ def fetch_headers(host: str, user: str, password: str, limit: int) -> list:
 
 # ---------- engine ----------
 def default_scenario(identifier_type: str) -> str:
-    return "phone_change" if identifier_type == "phone" else "graduation"
+    return "phone_change" if identifier_type == "phone" else "closing_email"
+
+
+SCENARIOS_FOR = {"email": ("graduation", "leaving_job", "closing_email", "moving_country"),
+                 "phone": ("phone_change", "moving_country")}
+
+
+def check_scenario(identifier_type: str, scenario: str | None) -> None:
+    """Input check with a clear 400 (the engine enforces the same rule with exit 2)."""
+    if scenario and scenario not in SCENARIOS_FOR[identifier_type]:
+        noun = "an email address" if identifier_type == "email" else "a phone number"
+        raise HTTPException(400, f"The scenario {scenario} does not apply to {noun}.")
+
+
+def safe_url(url) -> str:
+    """Only plain https links without credentials leave the server."""
+    try:
+        p = urllib.parse.urlsplit(str(url or ""))
+    except ValueError:
+        return ""
+    if p.scheme != "https" or not p.hostname or p.username or p.password or any(c in str(url) for c in '"<> \\'):
+        return ""
+    return str(url)
+
+
+def finish(analysis: dict) -> dict:
+    for acc in analysis.get("accounts", []):
+        acc["url"] = safe_url(acc.get("url"))
+    return analysis
 
 
 def run_engine(a, identifier: str | None, live: bool) -> dict:
@@ -240,7 +325,7 @@ def run_engine(a, identifier: str | None, live: bool) -> dict:
         synthetic=a.synthetic, evidence=a.email_evidence, breach_evidence=a.breach_evidence,
         user_states=a.user_states)
     try:
-        return ENGINE.analyse(req, identifier)
+        return finish(ENGINE.analyse(req, identifier))
     except sanitize.PrivacyViolation:
         log.error("privacy check blocked an engine request (PrivacyViolation)")
         raise HTTPException(500, "Analysis blocked by privacy check.")
@@ -344,6 +429,29 @@ class StatesBody(BaseModel):
         return v
 
 
+class SettingsBody(BaseModel):
+    model_config = STRICT
+    scenario: Scenario
+    deadline: str | None = Field(default=None, pattern=ISO)
+
+    @field_validator("deadline")
+    @classmethod
+    def _iso(cls, v):
+        return _valid_iso(v)
+
+
+class PlanBody(BaseModel):
+    model_config = STRICT
+    identifier_type: Literal["email", "phone"]
+    scenario: Scenario | None = None
+    deadline: str | None = Field(default=None, pattern=ISO)
+
+    @field_validator("deadline")
+    @classmethod
+    def _iso(cls, v):
+        return _valid_iso(v)
+
+
 # ---------- API ----------
 @app.get("/api/config")
 def config():
@@ -409,7 +517,8 @@ def live_analysis(token: str, s: dict, scenario: str | None = None, deadline: st
     if a is None:
         a = STORE.create(owner=owner, kind="live", synthetic=False, verification=s["verification"],
                          identifier_type="email", provider=sanitize.provider_for("email", s["email"]),
-                         scenario=scenario or "graduation", deadline=deadline, breach_check="not_checked")
+                         scenario=scenario or default_scenario("email"), deadline=deadline,
+                         breach_check="not_checked")
     else:
         if scenario:
             a.scenario = scenario
@@ -418,10 +527,33 @@ def live_analysis(token: str, s: dict, scenario: str | None = None, deadline: st
     return a
 
 
+def wrap(a, analysis: dict, **extra) -> dict:
+    """Common response: the analysis plus privacy-safe counts the server knows (live scans only)."""
+    return {"analysis_id": a.id, **extra, "dropped_self_sent": a.dropped_self_sent if a.kind == "live" else None,
+            "analysis": analysis}
+
+
+def find_analysis(analysis_id: str, authorization: str | None, x_analysis_secret: str | None):
+    """Same owner rules for every analysis endpoint: a live analysis opens only with its session token,
+    an import or demo analysis only with its secret. Anything else is 404."""
+    sweep()
+    a = None
+    token = bearer(authorization)
+    if token and token in sessions:
+        a = STORE.get(analysis_id, owner_for_session(token))
+    if a is None and x_analysis_secret:
+        a = STORE.get(analysis_id, owner_for_secret(x_analysis_secret))
+    if a is None:
+        raise HTTPException(404, "This analysis has expired or does not exist. Scan again.")
+    identifier = sessions[token]["email"] if a.kind == "live" else None
+    return a, identifier
+
+
 @app.get("/api/breaches")
-def breaches(authorization: str | None = Header(default=None)):
+def breaches(request: Request, authorization: str | None = Header(default=None)):
     token, s = session_for(authorization)
     addr = s["email"]
+    limit_ip(request, "breaches", "Too many breach checks from this device. Wait a few minutes.")
     if not HIBP_KEY:
         a = STORE.live_for(owner_for_session(token))
         if a is not None:
@@ -444,16 +576,18 @@ def breaches(authorization: str | None = Header(default=None)):
     a.breach_evidence = [x for x in items if x is not None]
     a.breach_check = "checked"  # HIBP answered: 404 means checked, none found
     analysis = run_engine(a, addr, live=True)
-    return {"email": addr, "breaches": found, "breach_check": a.breach_check, "analysis_id": a.id,
-            "analysis": analysis}
+    return {"email": addr, "breaches": found, "breach_check": a.breach_check,
+            **wrap(a, analysis)}
 
 
 @app.post("/api/inbox")
-def inbox(body: InboxBody, authorization: str | None = Header(default=None)):
+def inbox(body: InboxBody, request: Request, authorization: str | None = Header(default=None)):
     token, s = session_for(authorization)
     addr = s["email"]
+    limit_ip(request, "inbox", "Too many scans from this device. Wait a few minutes.")
     if not allow("imap:" + addr, 3, 300):
         raise HTTPException(429, "Please wait a few minutes before scanning again.")
+    check_scenario("email", body.scenario)
     host = IMAP_HOSTS.get(addr.split("@")[-1], "")
     if not host:
         raise HTTPException(400, "This email provider is not supported yet.")
@@ -468,20 +602,22 @@ def inbox(body: InboxBody, authorization: str | None = Header(default=None)):
     finally:
         password = body.app_password = ""  # not kept anywhere
     scanned = len(messages)
+    self_sent = sum(1 for m in messages if sanitize.same_email(parseaddr(str(m.get("from") or ""))[1], addr))
     items = [sanitize.sanitize_email_header(m, addr, SECRET) for m in messages]
     messages = None  # raw headers are discarded here; only sanitised items are kept
     items = [x for x in items if x is not None][:settings.MAX_EVIDENCE_ITEMS]
     a = live_analysis(token, s, body.scenario, body.deadline)
     a.email_evidence = items
+    a.dropped_self_sent = self_sent
     analysis = run_engine(a, addr, live=True)
-    return {"analysis_id": a.id, "scanned": scanned, "kept": len(items), "verification": a.verification,
-            "breach_check": a.breach_check, "analysis": analysis}
+    return wrap(a, analysis, scanned=scanned, kept=len(items), verification=a.verification,
+                breach_check=a.breach_check)
 
 
 @app.post("/api/analyze")
 def analyze(body: AnalyzeBody, request: Request):
-    if not allow("analyze:" + client_ip(request), 20, 600):
-        raise HTTPException(429, "Too many analyses from this device. Wait a few minutes.")
+    limit_ip(request, "analyze", "Too many analyses from this device. Wait a few minutes.")
+    check_scenario(body.identifier_type, body.scenario)
     identifier = (body.identifier or "").strip() or None  # used only to scrub and drop self-sent items
     items = [sanitize.sanitize_import_item(it.model_dump(), identifier, SECRET) for it in body.evidence]
     items = [x for x in items if x is not None][:settings.MAX_EVIDENCE_ITEMS]
@@ -494,25 +630,54 @@ def analyze(body: AnalyzeBody, request: Request):
                      breach_check="not_checked", email_evidence=items)
     analysis = run_engine(a, identifier, live=False)
     identifier = None
-    return {"analysis_id": a.id, "owner_secret": owner_secret, "analysis": analysis}
+    return wrap(a, analysis, owner_secret=owner_secret)
 
 
 @app.put("/api/analysis/{analysis_id}/states")
-def update_states(analysis_id: str, body: StatesBody, authorization: str | None = Header(default=None),
+def update_states(analysis_id: str, body: StatesBody, request: Request,
+                  authorization: str | None = Header(default=None),
                   x_analysis_secret: str | None = Header(default=None)):
-    sweep()
-    a = None
-    token = bearer(authorization)
-    if token and token in sessions:
-        a = STORE.get(analysis_id, owner_for_session(token))
-    if a is None and x_analysis_secret:
-        a = STORE.get(analysis_id, owner_for_secret(x_analysis_secret))
-    if a is None:
-        raise HTTPException(404, "This analysis has expired or does not exist. Scan again.")
+    limit_ip(request, "states", "Too many updates from this device. Wait a few minutes.")
+    a, identifier = find_analysis(analysis_id, authorization, x_analysis_secret)
     a.user_states = {k: v.model_dump() for k, v in body.user_states.items()}
-    identifier = sessions[token]["email"] if a.kind == "live" else None
-    analysis = run_engine(a, identifier, live=a.kind == "live")
-    return {"analysis_id": a.id, "analysis": analysis}
+    return wrap(a, run_engine(a, identifier, live=a.kind == "live"))
+
+
+@app.put("/api/analysis/{analysis_id}/settings")
+def update_settings(analysis_id: str, body: SettingsBody, request: Request,
+                    authorization: str | None = Header(default=None),
+                    x_analysis_secret: str | None = Header(default=None)):
+    """New scenario or deadline: re-runs the engine on the stored evidence. Never rescans."""
+    limit_ip(request, "settings", "Too many updates from this device. Wait a few minutes.")
+    a, identifier = find_analysis(analysis_id, authorization, x_analysis_secret)
+    check_scenario(a.identifier_type, body.scenario)
+    a.scenario = body.scenario
+    a.deadline = body.deadline
+    return wrap(a, run_engine(a, identifier, live=a.kind == "live"))
+
+
+@app.post("/api/plan")
+def plan(body: PlanBody, request: Request):
+    """Countdown and wording before any scan: the engine runs with no evidence."""
+    limit_ip(request, "plan", "Too many requests from this device. Wait a few minutes.")
+    scenario = body.scenario or default_scenario(body.identifier_type)
+    check_scenario(body.identifier_type, scenario)
+    req = sanitize.build_engine_request(
+        today=date.today().isoformat(), identifier_type=body.identifier_type, provider="none", scenario=scenario,
+        deadline=body.deadline, breach_check="not_checked", verification="none", synthetic=False, evidence=[])
+    try:
+        out = ENGINE.analyse(req)
+    except EngineUnavailable as e:
+        raise HTTPException(503, str(e))
+    except EngineInputError as e:
+        raise HTTPException(400, str(e))
+    except (EngineFailure, sanitize.PrivacyViolation):
+        raise HTTPException(500, "Analysis failed.")
+    return {"scenario": scenario, "deadline": body.deadline, "days_remaining": out["summary"]["days_remaining"],
+            "identifier_note": out["identifier_note"], "next_action": out["next_action"]}
+
+
+app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
 
 @app.get("/")

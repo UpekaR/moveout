@@ -39,6 +39,7 @@ class Analysis:
     email_evidence: list = field(default_factory=list)   # sanitised email/sms items only
     breach_evidence: list = field(default_factory=list)  # sanitised breach items only
     user_states: dict = field(default_factory=dict)
+    dropped_self_sent: int | None = None  # live scans only: items dropped because you sent them yourself
     expires: float = 0.0
     created: float = 0.0
 

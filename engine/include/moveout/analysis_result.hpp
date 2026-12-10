@@ -32,6 +32,7 @@ struct Summary {
     std::optional<int> pacePerWeek;    // nullopt when there is no deadline
     int ignoredPersonal = 0;
     int ignoredUnmatched = 0;
+    int mergedDuplicates = 0;
 };
 
 struct RequestMeta {

@@ -66,7 +66,8 @@ def build(email_items, sms_items, identifier, ident_type, breach_check):
     ev = [e for e in ev if e is not None]
     br = [b for b in (s.sanitize_breach(x, identifier) for x in BREACHES) if b is not None]
     return s.build_engine_request(today="2026-12-10", identifier_type=ident_type,
-                                  provider=s.provider_for(ident_type, identifier), scenario="graduation",
+                                  provider=s.provider_for(ident_type, identifier),
+                                  scenario="closing_email" if ident_type == "email" else "phone_change",
                                   deadline="2027-01-31", breach_check=breach_check, verification="simulated",
                                   synthetic=False, evidence=ev, breach_evidence=br,
                                   user_states={"revolut": {"status": "migrated"}})

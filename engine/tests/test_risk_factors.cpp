@@ -16,9 +16,9 @@ using namespace moveout;
 
 namespace {
 const Context& ctx(const std::string& breachCheck = "not_checked") {
-    static Context notChecked{Date(th::kToday), "not_checked"};
-    static Context checked{Date(th::kToday), "checked"};
-    static Context unavailable{Date(th::kToday), "unavailable"};
+    static Context notChecked{Date(th::kToday), "not_checked", "address"};
+    static Context checked{Date(th::kToday), "checked", "address"};
+    static Context unavailable{Date(th::kToday), "unavailable", "address"};
     if (breachCheck == "checked") return checked;
     if (breachCheck == "unavailable") return unavailable;
     return notChecked;

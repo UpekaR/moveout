@@ -131,6 +131,14 @@ Request RequestParser::parse(const json& j) {
 
     r.scenario = requiredEnum(j, "scenario",
                               {"phone_change", "graduation", "leaving_job", "closing_email", "moving_country"}, "");
+    // Scenario must fit the identifier type (Phase 3): phone_change is for numbers; graduation, leaving_job
+    // and closing_email are for email addresses; moving_country fits both.
+    const bool fits = r.scenario == "moving_country" ||
+                      (r.identifierType == "phone") == (r.scenario == "phone_change");
+    if (!fits) {
+        throw ValidationError("scenario " + r.scenario + " does not apply to " +
+                              (r.identifierType == "phone" ? "a phone number" : "an email address"));
+    }
     r.deadline = optionalDate(j, "deadline", "deadline");
     r.breachCheck = requiredEnum(j, "breach_check", {"not_checked", "checked", "unavailable"}, "");
     r.verification = requiredEnum(j, "verification", {"email_otp", "simulated", "none"}, "");

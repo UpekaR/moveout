@@ -1,0 +1,97 @@
+"""Honest wording (Phase 3 section 6): evidence-based explanations, "confirmed" only for user confirmations,
+"potential accounts", the privacy pill and the badges."""
+import json
+import re
+
+from conftest import ROOT, verify
+
+JS = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
+HTML = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+CONFIRM = re.compile(r"\bconfirm(ed|s)\b", re.IGNORECASE)
+
+EVIDENCE = [
+    {"source": "email", "sender": "Revolut <no-reply@revolut.com>", "text": "Your code", "date": "2026-11-02",
+     "has_code": True},
+    {"source": "email", "sender": "Spotify <no-reply@spotify.com>", "text": "Weekly picks", "date": None,
+     "has_code": False},
+]
+
+
+def analyse(client, states=None):
+    r = client.post("/api/analyze", json={"identifier_type": "email", "synthetic": False, "evidence": EVIDENCE})
+    imp = r.json()
+    if states:
+        r = client.put(f"/api/analysis/{imp['analysis_id']}/states", json={"user_states": states},
+                       headers={"X-Analysis-Secret": imp["owner_secret"]})
+        return r.json()["analysis"]
+    return imp["analysis"]
+
+
+def explanations(a):
+    return {acc["id"]: [f["explanation"] for f in acc["factors"]] for acc in a["accounts"]}
+
+
+def test_no_confirmed_wording_without_user_confirmation(client):
+    a = analyse(client)
+    for acc in a["accounts"]:
+        assert acc["confidence"] == "potential"
+        for f in acc["factors"]:
+            assert not CONFIRM.search(f["explanation"]), f["explanation"]
+        assert not CONFIRM.search(acc["recommendation"])
+    assert not CONFIRM.search(a["next_action"])
+
+
+def test_confirmed_wording_only_after_toggle(client):
+    a = analyse(client, {"revolut": {"status": "pending", "confirmed_dependency": True}})
+    ex = explanations(a)
+    assert any("You confirmed this account uses this address" in e for e in ex["revolut"])
+    assert not any(CONFIRM.search(e) for e in ex["spotify"])
+
+
+def test_explanations_describe_evidence(client):
+    ex = explanations(analyse(client))
+    assert "Login or reset codes were sent to this address: 1 message, last on 2 Nov 2026." in ex["revolut"]
+    assert any(e.startswith("No login or reset codes were seen") or e.startswith("Only newsletters")
+               for e in ex["spotify"])
+
+
+def test_report_markdown_uses_verified_not_confirmed(client, rec):
+    auth = verify(client, rec)
+    a = client.post("/api/inbox", json={"app_password": "x"}, headers=auth).json()["analysis"]
+    assert "ownership confirmed" not in a["report_markdown"].lower()
+
+
+def test_page_wording():
+    assert "Analysed on this computer · only your migration progress is saved, in this browser" in HTML
+    assert "Heuristic prototype — not a validated risk model." in HTML
+    assert "hashing is not encryption and does not guarantee anonymity" in HTML
+    assert "' found — based on the messages scanned; some accounts may be missing.'" in JS
+    for label in ("Possible account", "Seen in a data breach", "You confirmed you use it",
+                  "You confirmed it relies on this address"):
+        assert label in JS
+    assert "Ownership verified (email code)" in JS
+    assert "Simulated verification — ownership not proven (development mode)" in JS
+    assert "Mailbox access: used once for this scan, not stored" in HTML
+
+
+def test_no_overclaiming_in_page():
+    text = (HTML + JS).lower().replace("does not guarantee that the identifier is safe to abandon", "")
+    for phrase in ("all accounts found", "safe to abandon", "guaranteed", "fully anonym", "completely anonym",
+                   "anonymised", "anonymized", "45 days"):
+        assert phrase not in text, phrase
+
+
+def test_confirmed_appears_only_in_user_confirmed_contexts_in_js():
+    for line in JS.splitlines():
+        if CONFIRM.search(line):
+            assert "You confirmed" in line or "confirmed_" in line or "You marked" in line, line
+
+
+def test_university_only_in_graduation_engine_wording():
+    src = (ROOT / "engine" / "src" / "recommendation_engine.cpp").read_text(encoding="utf-8")
+    for line in src.splitlines():
+        if "university" in line.lower():
+            assert "graduation" in line, line
+    for line in (HTML + JS).splitlines():  # the page names it only in the graduation option label
+        if "university" in line.lower():
+            assert "graduation" in line.lower(), line

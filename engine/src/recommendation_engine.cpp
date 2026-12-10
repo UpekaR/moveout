@@ -7,12 +7,16 @@ namespace moveout {
 RecommendationEngine::RecommendationEngine(const Identifier& identifier, std::string scenario)
     : identifier_(identifier), scenario_(std::move(scenario)) {}
 
+std::string RecommendationEngine::identifierPhrase() const {
+    if (scenario_ == "graduation") return "your university address";
+    if (scenario_ == "leaving_job") return "your work address";
+    if (scenario_ == "closing_email") return "this email address";
+    if (scenario_ == "phone_change") return "your old number";
+    return identifier_.type() == "phone" ? "this number" : "this address";  // moving_country
+}
+
 std::string RecommendationEngine::scenarioDeadlinePhrase() const {
-    if (scenario_ == "phone_change") return "before your old number is disconnected";
-    if (scenario_ == "graduation") return "before your university address is closed";
-    if (scenario_ == "leaving_job") return "before you lose access to your work address";
-    if (scenario_ == "closing_email") return "before you close the old address";
-    return "before your old " + identifier_.noun() + " stops working";  // moving_country
+    return "before " + identifierPhrase() + " stops working";
 }
 
 std::string RecommendationEngine::forAccount(const Account& account, const RiskResult& risk) const {
@@ -67,8 +71,8 @@ std::string RecommendationEngine::nextAction(const std::vector<AssessedAccount>&
         return "No unresolved critical or high-risk accounts remain. Next, review " + names(other) +
                " " + scenarioDeadlinePhrase() + ".";
     }
-    return "No unresolved potential accounts remain in this analysis. Discovery may be incomplete, so keep the old " +
-           identifier_.noun() + " working for as long as you can.";
+    return "No unresolved potential accounts remain in this analysis. Discovery may be incomplete, so keep " +
+           identifierPhrase() + " working for as long as you can.";
 }
 
 }  // namespace moveout

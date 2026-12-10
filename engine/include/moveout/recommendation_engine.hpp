@@ -18,6 +18,10 @@ public:
     // Expects accounts in priority order.
     std::string nextAction(const std::vector<AssessedAccount>& accounts) const;
 
+    // How the identifier is named for the scenario (Phase 3): "your university address", "your work address",
+    // "this email address", "this address" / "this number", "your old number".
+    std::string identifierPhrase() const;
+
 private:
     std::string scenarioDeadlinePhrase() const;
 

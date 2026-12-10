@@ -1,6 +1,7 @@
 #include "moveout/discovery.hpp"
 
 #include <map>
+#include <set>
 
 #include "moveout/breach_evidence.hpp"
 #include "moveout/email_evidence.hpp"
@@ -115,6 +116,13 @@ DiscoveryResult Discovery::discover(const std::vector<RawEvidence>& evidence) co
                 accountFor("b:" + text::toLower(hint), hint, "unknown", false).addEvidence(std::move(breach));
             }
         }
+    }
+    for (const auto& acc : result.accounts) {
+        std::set<std::string> senders;
+        for (const auto& e : acc->evidence()) {
+            if (e->source() == "email" || e->source() == "sms") senders.insert(e->source() + "|" + e->senderKey());
+        }
+        if (senders.size() > 1) result.mergedDuplicates += static_cast<int>(senders.size()) - 1;
     }
     return result;
 }

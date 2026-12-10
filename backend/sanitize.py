@@ -197,9 +197,10 @@ def _looks_like_person(display: str, local: str, domain: str) -> bool:
     """"John Smith <john.smith@uni.edu>": a word of the display name is in the mailbox name but not in the
     domain. Service senders ("Spotify <no-reply@spotify.com>") are not affected."""
     local = local.lower()
-    domain_words = set(re.split(r"[^a-z]+", domain.lower()))
+    domain = domain.lower()
     for word in re.split(r"[^\w]+", display.lower()):
-        if len(word) >= 3 and word.isalpha() and word in local and word not in domain_words:
+        # A brand name inside the domain ("Apple <appleid@appleid.com>") is a service, not a person.
+        if len(word) >= 3 and word.isalpha() and word in local and word not in domain:
             return True
     return False
 
@@ -294,11 +295,14 @@ def sanitize_email_header(header: dict, identifier: str | None, key_secret: byte
     sender = sanitize_email_sender(raw_from, identifier, key_secret)
     if sender is None:
         return None
-    has_code = has_code_email(subject)  # computed before masking
     personal = sender.startswith("person-")
-    text = "" if personal or _CONVERSATION.match(subject) else scrub_text(subject, identifier)
+    # A reply or forward (Re:/Fwd: ...) is a conversation: its subject is discarded and carries no code signal,
+    # otherwise "Fwd: Password for the office" would turn the forwarding person into an account with codes.
+    discard = personal or bool(_CONVERSATION.match(subject))
+    has_code = has_code_email(subject) and not discard  # computed before masking
+    text = "" if discard else scrub_text(subject, identifier)
     return {"source": "email", "sender": sender, "text": text,
-            "date": normalise_date(header.get("date")), "has_code": bool(has_code and not personal)}
+            "date": normalise_date(header.get("date")), "has_code": has_code}
 
 
 def sanitize_import_item(item: dict, identifier: str | None, key_secret: bytes) -> dict | None:
@@ -315,8 +319,9 @@ def sanitize_import_item(item: dict, identifier: str | None, key_secret: bytes) 
         if sender is None:
             return None
         personal = sender.startswith("person-")
-        text = "" if personal or _CONVERSATION.match(raw_text) else scrub_text(raw_text, identifier)
-        has_code = has_code and not personal
+        discard = personal or bool(_CONVERSATION.match(raw_text))  # same rule as sanitize_email_header
+        text = "" if discard else scrub_text(raw_text, identifier)
+        has_code = has_code and not discard
     elif source == "sms":
         sender = sanitize_sms_sender(raw_sender, identifier, key_secret)
         if sender is None:

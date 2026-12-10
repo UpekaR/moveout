@@ -15,7 +15,9 @@ def test_scan_returns_analysis_without_raw_headers(client, rec):
     r = client.post("/api/inbox", json={"app_password": "abcd efgh"}, headers=auth)
     assert r.status_code == 200, r.text
     body = r.json()
-    assert set(body) == {"analysis_id", "scanned", "kept", "verification", "breach_check", "analysis"}
+    assert set(body) == {"analysis_id", "scanned", "kept", "verification", "breach_check", "dropped_self_sent",
+                         "analysis"}
+    assert body["dropped_self_sent"] == 0
     assert body["scanned"] == 2 and body["kept"] == 2
     assert body["verification"] == "simulated" and body["breach_check"] == "not_checked"
     assert {a["id"] for a in body["analysis"]["accounts"]} == {"revolut", "spotify"}

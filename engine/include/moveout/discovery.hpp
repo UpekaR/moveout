@@ -15,6 +15,9 @@ struct DiscoveryResult {
     std::vector<std::unique_ptr<Account>> accounts;  // in order of first appearance
     int ignoredPersonal = 0;                         // free-mail senders that match no service
     int ignoredUnmatched = 0;                        // unknown senders without an account signal
+    // Extra distinct senders that joined an existing account (catalog alias domains, subdomains of one
+    // registrable domain, several display names on one domain): sum over accounts of (distinct senders - 1).
+    int mergedDuplicates = 0;
 };
 
 // Turns sanitized evidence into deduplicated potential accounts (CLAUDE.md section 10).

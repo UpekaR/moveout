@@ -16,7 +16,7 @@
      "exact_names": ["outlook", "outlook.com", "outlook team"],
      "how": "Microsoft account → Security → Advanced security options.", "url": "https://account.microsoft.com/"},
     {"id": "apple", "name": "Apple ID", "category": "email_cloud",
-     "domains": ["apple.com", "id.apple.com", "email.apple.com"],
+     "domains": ["apple.com", "id.apple.com", "email.apple.com", "appleid.com", "insideicloud.icloud.com"],
      "keywords": ["icloud"],
      "exact_names": ["apple", "apple id", "apple account"],
      "how": "Apple Account → Sign-In and Security.", "url": "https://account.apple.com/"},

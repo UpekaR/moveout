@@ -35,7 +35,7 @@ Engine::Engine(const std::string& configDir)
 AnalysisResult Engine::analyze(const Request& req) const {
     const std::unique_ptr<Identifier> identifier = Identifier::create(req.identifierType);
     const RecommendationEngine advisor(*identifier, req.scenario);
-    const Context context{req.today, req.breachCheck};
+    const Context context{req.today, req.breachCheck, req.identifierType == "phone" ? "number" : "address"};
 
     DiscoveryResult found = Discovery(catalog_).discover(req.evidence);
 
@@ -73,6 +73,7 @@ AnalysisResult Engine::analyze(const Request& req) const {
     result.summary = ProgressAnalyzer().summarize(result.accounts);
     result.summary.ignoredPersonal = found.ignoredPersonal;
     result.summary.ignoredUnmatched = found.ignoredUnmatched;
+    result.summary.mergedDuplicates = found.mergedDuplicates;
     if (req.deadline) result.summary.daysRemaining = MigrationPlanner::daysRemaining(req.today, *req.deadline);
     result.summary.pacePerWeek = MigrationPlanner::pacePerWeek(
         result.summary.unresolvedCritical + result.summary.unresolvedHigh, result.summary.daysRemaining);

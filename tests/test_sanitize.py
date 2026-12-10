@@ -132,6 +132,21 @@ def test_conversation_subject_discarded():
     assert item["text"] == ""
 
 
+def test_conversation_subject_carries_no_code_signal():
+    """Phase 3 fix found by the 2d regression: a forward's subject is discarded and must not set has_code."""
+    for subject in ("Fwd: Password for the site office", "Re: your verification code", "FW: reset link"):
+        item = s.sanitize_email_header({"from": "Mark <mark@build.example>", "subject": subject, "date": None},
+                                       ME, KEY)
+        assert item["text"] == "" and item["has_code"] is False, subject
+    item = s.sanitize_email_header({"from": "Shop <a@shop.example>", "subject": "Your password reset",
+                                    "date": None}, ME, KEY)
+    assert item["has_code"] is True
+    # browser imports are re-checked the same way, even if the browser claims a code
+    item = s.sanitize_import_item({"source": "email", "sender": "Mark <mark@build.example>",
+                                   "text": "Fwd: Password for the site office", "date": None, "has_code": True}, ME, KEY)
+    assert item["text"] == "" and item["has_code"] is False
+
+
 # ---------- SMS senders ----------
 def test_sms_alphanumeric_ids_kept():
     assert s.sanitize_sms_sender("  SEB ", None, KEY) == "SEB"

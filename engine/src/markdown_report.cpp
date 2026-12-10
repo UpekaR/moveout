@@ -55,7 +55,7 @@ std::string MarkdownReport::generate(const AnalysisResult& r) const {
     if (r.meta.verification == "simulated") {
         md << "Verification: simulated " << kDash << " ownership not proven\n\n";
     } else if (r.meta.verification == "email_otp") {
-        md << "Verification: ownership confirmed with an emailed code\n\n";
+        md << "Verification: ownership verified with an emailed code\n\n";
     } else {
         md << "Verification: none\n\n";
     }

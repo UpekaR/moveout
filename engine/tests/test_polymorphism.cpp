@@ -83,7 +83,7 @@ TEST_CASE(polymorphism_risk_factors_through_base_pointers) {
     factors.push_back(std::make_unique<RecencyFactor>(th::riskConfig()));
     Account acc("revolut", "Revolut", "bank", true);
     acc.addEvidence(std::make_unique<EmailEvidence>("a@revolut.com", Date("2026-12-01"), Signal::CodeOrReset, true));
-    const Context ctx{Date(th::kToday), "not_checked"};
+    const Context ctx{Date(th::kToday), "not_checked", "address"};
     CHECK_EQ(factors[0]->name(), std::string("sensitivity"));
     CHECK_EQ(factors[0]->evaluate(acc, ctx).valueHundredths, 100);
     CHECK_EQ(factors[1]->name(), std::string("recency"));

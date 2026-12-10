@@ -18,6 +18,7 @@ public:
     int daysUntil(const Date& other) const;
     Date plusDays(int days) const;
     std::string iso() const;
+    std::string display() const;  // "2 Nov 2026" (English month abbreviations)
 
     bool operator<(const Date& o) const;
     bool operator==(const Date& o) const;

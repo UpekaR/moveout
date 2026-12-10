@@ -27,6 +27,7 @@ json JsonReport::build(const AnalysisResult& r) const {
         {"pace_per_week", optionalInt(s.pacePerWeek)},
         {"ignored_personal", s.ignoredPersonal},
         {"ignored_unmatched", s.ignoredUnmatched},
+        {"merged_duplicates", s.mergedDuplicates},
     };
 
     json accounts = json::array();

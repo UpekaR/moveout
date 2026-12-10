@@ -11,7 +11,8 @@ namespace moveout {
 // Request-wide facts a factor may need. "today" always comes from the request.
 struct Context {
     Date today;
-    std::string breachCheck;  // "not_checked" | "checked" | "unavailable"
+    std::string breachCheck;     // "not_checked" | "checked" | "unavailable"
+    std::string identifierWord;  // "address" | "number": used in evidence-based explanations
 };
 
 // One factor's contribution. All numbers are integers (hundredths), see CLAUDE.md 2a item 4.

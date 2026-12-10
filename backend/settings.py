@@ -37,6 +37,7 @@ def _path_setting(env_name: str, default: Path) -> Path:
 
 
 # --- secrets and external services (behaviour unchanged from v0.1) ---
+SECRET_FROM_ENV = bool(os.environ.get("MOVEOUT_SECRET"))
 SECRET = (os.environ.get("MOVEOUT_SECRET") or secrets.token_hex(32)).encode()
 SMTP_HOST = os.environ.get("SMTP_HOST", "")
 SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
@@ -72,6 +73,12 @@ ANALYSIS_TTL = 30 * 60
 ANALYSES_PER_OWNER = 3
 ANALYSES_TOTAL = 200
 
+
+# Rate limits per client IP: (requests, window in seconds).
+RATE_LIMITS = {
+    "inbox": (10, 600), "breaches": (20, 600), "analyze": (20, 600), "plan": (60, 600),
+    "settings": (60, 600), "states": (120, 600),
+}
 
 # Used only if config/services.json cannot be read (CLAUDE.md section 10). Failing closed matters here:
 # without a list, people's display names would be treated as service names.

@@ -199,7 +199,8 @@ note the version and MIT license in `engine/third_party/README.md`.
 
 ## 7. Python ↔ C++ contract (schema_version 1)
 
-The engine at `fb17890` (plus the Phase 2 sender-format fix) is the source of truth; this section describes it.
+The engine at `fb17890` (plus the Phase 2 sender-format fix and the Phase 3 changes below) is the source of truth;
+this section describes it. Phase 3 added fields but no breaking change, so `schema_version` stays 1.
 
 Transport: `subprocess.run([ENGINE_PATH, "--config-dir", CONFIG_DIR], input=bytes, capture_output=True,
 timeout=10, cwd=PROJECT_ROOT)`; on Windows add `creationflags=subprocess.CREATE_NO_WINDOW`. Data only via stdin,
@@ -252,6 +253,9 @@ email/sms items allow exactly `source, sender, text, date, has_code` (`sender` r
 non-empty); breach items are rejected unless `breach_check` is `"checked"`; any run of 4+ ASCII digits in
 `sender`, `text` or `service_hint` is rejected; `@` is rejected in `text` and `service_hint`. (The engine still
 accepts `@` in `sender`; the Python guard forbids it, so it never arrives.) `user_states` is optional.
+Phase 3: `evidence` may be empty (used by `POST /api/plan`); the scenario must fit the identifier type —
+`phone_change` only for phone, `graduation`/`leaving_job`/`closing_email` only for email, `moving_country` for
+both — otherwise exit 2.
 
 **Sender format produced by `backend/sanitize.py`** (no `@`, no digits):
 - service email sender → `"<display name> <domain>"` or `"<domain>"` (`Revolut <no-reply@revolut.com>` →
@@ -264,7 +268,11 @@ accepts `@` in `sender`; the Python guard forbids it, so it never arrives.) `use
   different people stay separate streams and count in `summary.ignored_personal`.
 - SMS alphanumeric sender ID → kept (trimmed, ≤ 64 characters, digits masked); phone numbers and short codes →
   `number-<8 letters>` (same HMAC). Text of a `number-` sender without a code is discarded (a conversation).
-- the user's own address or number → item dropped (self-sent).
+- the user's own address or number → item dropped (self-sent; live scans report the count as `dropped_self_sent`).
+- a display-name word that appears anywhere in the domain is a brand, not a person (`Apple <appleid@appleid.com>`
+  → `Apple <appleid.com>`; Phase 3 fix).
+- reply/forward subjects (`Re:`, `Fwd:`, `AW:` …) → text discarded **and** `has_code` false, in the IMAP path,
+  the import re-check and the browser alike (Phase 3 fix found by the 2d regression).
 
 The request never contains the email address, phone number, passwords, OTPs, session tokens or unmasked digits.
 Stored evidence is sanitised once, when it arrives; status updates resend the stored items unchanged, so stream
@@ -280,7 +288,7 @@ keys and account ids stay stable.
                "by_status": {"pending":5,"in_progress":0,"migrated":1,"closed":0,"unrelated":0,"needs_check":0},
                "resolved": 1, "unresolved_critical": 1, "unresolved_high": 3,
                "days_remaining": "int|null", "progress_pct": 17, "pace_per_week": "int|null",
-               "ignored_personal": 1, "ignored_unmatched": 0 },
+               "ignored_personal": 1, "ignored_unmatched": 0, "merged_duplicates": 0 },
   "accounts": [ {
       "id": "revolut", "name": "Revolut", "category": "bank", "in_catalog": true,
       "confidence": "potential|breach_history|confirmed_active|confirmed_dependency",
@@ -290,7 +298,7 @@ keys and account ids stay stable.
       "score": 85, "level": "critical", "status": "pending", "resolved": false,
       "factors": [ { "name": "recovery_dependency", "value": 0.9, "value_hundredths": 90, "weight": 30,
                      "points": 27.0, "points_hundredths": 2700,
-                     "explanation": "Login or reset codes were sent to this identifier." } ],
+                     "explanation": "Login or reset codes were sent to this address: 3 messages, last on 2 Nov 2026." } ],
       "recommendation": "string", "priority_rank": 1, "how": "string", "url": "string" } ],
   "next_action": "string",
   "identifier_note": "string (phone vs email explanation)",
@@ -302,19 +310,29 @@ keys and account ids stay stable.
 Account ids: catalog id; `u:<registrable domain>` for unknown email senders; `u:sms:<alphanumeric sender>` for
 unknown SMS senders; `b:<hint>` for breaches of services not in the catalog.
 `pace_per_week` (and `days_remaining`) are `null` without a deadline (D3).
+`merged_duplicates` = for each account, distinct `(source, sender key)` streams minus one, summed — how many
+senders were folded into an existing account (catalog aliases, several names on one domain).
+Accounts are always returned in `priority_rank` order: unresolved by score (so critical before high), then
+resolved. The page never re-sorts.
 
-### HTTP API (Phase 2)
+### HTTP API (Phase 3)
 
 | Endpoint | Auth | Body | Response |
 |---|---|---|---|
-| `POST /api/inbox` | session | `{app_password, scenario?, deadline?}` | `{analysis_id, scanned, kept, verification, breach_check, analysis}` — no raw headers |
-| `GET /api/breaches` | session | — | `{email, breaches, breach_check, analysis_id, analysis}`; 503 with `analysis: null` when the key is missing |
-| `POST /api/analyze` | none (20 / 10 min / IP) | `{identifier_type, identifier?, scenario?, deadline?, synthetic, evidence:[{source, sender, text, date, has_code}]}` | `{analysis_id, owner_secret, analysis}` |
-| `PUT /api/analysis/{id}/states` | session (live) or `X-Analysis-Secret` (import/demo) | `{user_states}` (replaces the map) | `{analysis_id, analysis}`; 404 for unknown, expired or wrong-owner ids |
+| `POST /api/inbox` | session (10 / 10 min / IP) | `{app_password, scenario?, deadline?}` | `{analysis_id, scanned, kept, dropped_self_sent, verification, breach_check, analysis}` — no raw headers |
+| `GET /api/breaches` | session (20 / 10 min / IP) | — | `{email, breaches, breach_check, analysis_id, analysis}`; 503 with `analysis: null` when the key is missing |
+| `POST /api/analyze` | none (20 / 10 min / IP) | `{identifier_type, identifier?, scenario?, deadline?, synthetic, evidence:[{source, sender, text, date, has_code}]}` | `{analysis_id, owner_secret, dropped_self_sent: null, analysis}` |
+| `PUT /api/analysis/{id}/states` | session (live) or `X-Analysis-Secret` (import/demo); 120 / 10 min / IP | `{user_states}` (replaces the map) | `{analysis_id, analysis}`; 404 for unknown, expired or wrong-owner ids |
+| `PUT /api/analysis/{id}/settings` | same owner rules as `…/states`; 60 / 10 min / IP | `{scenario, deadline}` | `{analysis_id, analysis}` — re-runs the engine on stored evidence, never rescans |
+| `POST /api/plan` | none (60 / 10 min / IP) | `{identifier_type, scenario?, deadline?}` | `{scenario, deadline, days_remaining, identifier_note, next_action}` (engine run with empty evidence) |
 | `GET /api/config` | none | — | `{dev, breaches, inbox_limit, verification, engine: {available, version}}` |
 
 All request bodies use Pydantic models with `extra="forbid"`. `today` is the server's local date. Default
-scenario: `graduation` (email) / `phone_change` (phone); default deadline `null`.
+scenario: `closing_email` (email) / `phone_change` (phone); default deadline `null`. A scenario that does not fit the
+identifier type → 400 "The scenario X does not apply to …" (the engine rejects it too). 422 bodies name the field and
+rule only and never echo the submitted value. Every account `url` passes `safe_url` (https, a hostname, no
+credentials, no quotes, angle brackets, spaces or backslashes) or is replaced by `""`.
+`dropped_self_sent` is a server count for live scans only (`null` for imports and demo).
 
 Bump `schema_version` for any breaking change and update both sides plus tests in the same commit.
 
@@ -381,6 +399,13 @@ Levels: critical ≥ 70, high 50–69, medium 30–49, low < 30.
 **Migration status never changes the score (D1)**; it changes only `status`, `resolved`, ranks, progress and pace.
 migrated/closed/unrelated count as resolved. Every factor returns a one-sentence explanation.
 Factor points must sum to the score ±1.
+Explanations describe the evidence, not a conclusion ("Login or reset codes were sent to this address: 3 messages,
+last on 2 Nov 2026.", "The latest message was on …, within the last 90 days.", "Checked: a breach of this service
+in 2019 exposed passwords."). "confirm(ed)" appears only where the user set a toggle.
+Why unknown services often land in **high** (no weight change): an unknown sender with one recent welcome mail has
+recovery 50 (unknown), sensitivity 50, financial 50 (unknown service), breach 30 (not checked), recency 100,
+uncertainty 100 → 50·30 + 50·25 + 50·20 + 30·10 + 100·10 + 100·5 = 5550 → 56, high. Undated → 51 (high); last mail
+over a year ago → 49 (medium); a code mail → 68 (high). Unknown is scored as "could matter", by design.
 
 **Golden test fixtures (pass in C++ and through `POST /api/analyze` in Python):**
 
@@ -409,7 +434,11 @@ Discovery (as implemented, approved changes D5/D6):
    distinctive keywords only (ambiguous names are never searched in text).
 2. Deduplicate by catalog id; unknown senders by registrable domain (email; handle `co.uk`, `com.au`, etc.)
    or normalised alphanumeric sender (SMS). The domain is read from `x@domain` or, for sanitised senders, from an
-   address-free `<domain>`.
+   address-free `<domain>`. Brand families are merged only through curated catalog `domains` (Phase 3: Apple =
+   apple.com, id.apple.com, email.apple.com, appleid.com, insideicloud.icloud.com) — never by fuzzy name similarity.
+   No domain may appear in two catalog entries, and no catalog domain may be a `personal_domains` entry:
+   `icloud.com` is deliberately **not** an Apple domain, because catalog domains are checked first and every friend
+   writing from an iCloud address would become an "Apple" account. Merges are counted in `summary.merged_duplicates`.
 3. **Personal-mail filter:** senders on free-mail domains (`personal_domains`: gmail.com, googlemail.com,
    icloud.com, me.com, mac.com, outlook.com, hotmail.com, live.com, msn.com, yahoo.com, inbox.lv, proton.me,
    protonmail.com, gmx.*) are people and never become accounts; they count in `summary.ignored_personal`.
@@ -424,7 +453,9 @@ Discovery (as implemented, approved changes D5/D6):
 ## 11. Security and privacy rules (MUST)
 
 - **OTP:** 6 digits, HMAC-SHA256 hash in memory only, 10-minute expiry, single use, burned after 5 wrong tries.
-- **Rate limits:** 1 code / 30 s and 3 / 10 min per address; per-IP limits on start, verify, analyze, inbox, breaches.
+- **Rate limits:** 1 code / 30 s and 3 / 10 min per address; per IP per 10 min: start 10, verify 30, analyze 20,
+  inbox 10 (plus 3 / 5 min per address), breaches 20 (plus 5 / 5 min per address), plan 60, settings 60, states 120
+  (`settings.RATE_LIMITS`).
 - **Sessions:** 32-byte random token, 30-minute expiry, kept in browser memory (not localStorage).
 - **Scan binding:** `/api/inbox` and `/api/breaches` use the session's address only. Never accept an address from the request.
 - **Ownership ≠ mailbox access:** show two separate badges; the app password is used for one IMAP login
@@ -439,7 +470,25 @@ Discovery (as implemented, approved changes D5/D6):
 - **Logging:** no request bodies, addresses, phone numbers, codes, passwords, subjects, engine I/O or API keys.
   Errors are logged as type name + safe text. Uvicorn access log (method, path, status) is acceptable.
 - **Never persist:** mailbox credentials, OTPs, raw inbox content, identifiers, API keys. No files written
-  except `build/`. Browser `localStorage` holds only statuses, keyed by `SHA-256(identifier)` via Web Crypto.
+  except `build/`. Browser `localStorage` holds only a random salt (`moveout:v2:salt`) and statuses + the two toggles
+  under `moveout:v2:<SHA-256(salt | identifier type | normalised identifier)>` (Web Crypto; the page refuses to
+  run without `crypto.subtle`, no weak fallback); demo progress under `moveout:demo:`. Imports without an identifier
+  are not persisted and the page says so. "Forget saved progress for this identifier" removes the entry. **Hashing is
+  not encryption and does not guarantee anonymity:** anyone with the browser profile can test a guessed address
+  against the salted hash. Changing the identifier or its type clears the current analysis, so evidence and
+  statuses of two identifiers never mix.
+- **Remaining personal text (documented, accepted):** masking reduces but does not remove personal text. Names inside
+  service subjects ("Anna, your order…") can remain; the person-name heuristic for display names is a heuristic
+  (it can keep a person's name or drop a brand); subjects of unknown non-free-mail senders are kept because they
+  carry the account signal. MoveOut never claims complete anonymisation.
+- **Browser hardening:** CSP `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'
+  data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`, plus `nosniff`,
+  `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY` on every response and `Cache-Control: no-store` on `/api/`.
+  No inline script or `on*=` handlers; JS in `static/app.js` served by StaticFiles; values rendered with
+  `textContent` only (no HTML-string APIs); links only through `safeHref` (https) with `rel="noopener noreferrer"`.
+  No Google Fonts or other external origins.
+- **Startup warnings:** "MOVEOUT_SECRET not set: anonymous sender keys reset on restart" when the secret is not in
+  the environment; a warning when development mode runs with a non-loopback `--host`.
 - **Validation:** Pydantic models with max lengths; enums for scenario/status/type; ISO dates; the engine validates again.
 - **Engine boundary:** `sanitize.py` removes addresses/numbers, masks every digit run in free text, truncates
   strings, enforces limits. A test asserts the free-text fields of the engine stdin contain neither the user's
@@ -448,25 +497,44 @@ Discovery (as implemented, approved changes D5/D6):
 
 ## 12. Frontend requirements
 
-Keep the yellow/black/white identity (Hanken Grotesk with system fallback so it works offline).
+Keep the yellow/black/white identity. Fonts: "Hanken Grotesk" only if installed locally, then system fonts; nothing
+is downloaded, so the page renders offline.
 
-- Scenario selector (5 scenarios) + identifier type + user-chosen expiry date.
+- Controls in this order: identifier type, identifier, scenario (only those that fit the type; defaults
+  closing_email / phone_change), date. The countdown works before a scan (`POST /api/plan`) and after it
+  (`PUT …/settings`), debounced 300 ms; "Deadline passed N days ago" for negative values, nothing without a date.
+  No date arithmetic in JavaScript.
+- Scenario phrases (engine): graduation "your university address", leaving_job "your work address", closing_email
+  "this email address", moving_country "this address"/"this number", phone_change "your old number". "university"
+  never appears outside graduation.
 - Wording: phone → "Carriers may give a disconnected number to a new customer after a period that varies
   by country and carrier." Email → "Some providers and institutions delete addresses; some may later
   reissue them. Either way, password resets sent there stop reaching you." Never state a fixed 45 days.
 - Provider-specific app-password help (show only the one matching the address):
   Gmail (Google Account → Security → 2-Step Verification → App passwords),
   iCloud (account.apple.com → Sign-In and Security → App-Specific Passwords),
-  Yahoo (Account security → Generate app password), Outlook (see limitation above).
+  Yahoo (Account security → Generate app password), Outlook (may fail; never promised), inbox.lv (enable IMAP in
+  settings). Phone: numbers cannot be scanned; use the SMS (.xml) import.
 - Dashboard: total potential accounts, risk distribution, days remaining, progress %, unresolved critical,
   next action. Per account: score + level, expandable factor breakdown, confidence + strength, evidence
   sources with dates and counts, recommendation, status dropdown (6 values), confirm-active and
   confirm-dependency toggles.
-- Badges: "Ownership verified" (or "Simulated ownership verification") and "Mailbox access: this scan only".
+- Layout top to bottom: header (pill "Analysed on this computer · only your migration progress is saved, in this
+  browser"), setup bar with yellow countdown, action panel with breach badge (Not run / No breaches found / N breaches
+  found / Unavailable), summary cards, stacked risk bar + legend, next-action callout, account list (chips All,
+  Critical, High, Medium, Low, Unresolved, Resolved; search; "Needs action" then "Resolved" sections in engine order),
+  footer (disclaimer, counts line `ignored_personal`, `ignored_unmatched`, `dropped_self_sent`, `merged_duplicates`,
+  "Heuristic prototype — not a validated risk model.").
+- Total line: "N potential accounts found — based on the messages scanned; some accounts may be missing."
+  Confidence labels: Possible account / Seen in a data breach / You confirmed you use it / You confirmed it relies on
+  this address, each with a one-line meaning.
+- Badges: green "Ownership verified (email code)" or amber "Simulated verification — ownership not proven
+  (development mode)"; after a scan "Mailbox access: used once for this scan, not stored".
 - "Synthetic demo data" banner whenever demo data is shown; real and demo results are never mixed.
 - Report: download Markdown; open printable HTML. Sections: summary, unresolved (by priority), resolved,
   methodology + disclaimer. No guarantee of safety.
-- Status changes call `/api/analyze` again with `user_states`; the engine recomputes plan and progress.
+- Status and toggle changes call `PUT /api/analysis/{id}/states` with the **complete** map (it replaces); the engine
+  recomputes plan and progress on stored evidence. Scenario/date changes call `PUT …/settings`.
 
 ## 13. Offline demo mode
 

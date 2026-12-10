@@ -1,5 +1,7 @@
 #include "moveout/breach_exposure_factor.hpp"
 
+#include <optional>
+
 #include "moveout/breach_evidence.hpp"
 
 namespace moveout {
@@ -13,18 +15,22 @@ FactorResult BreachExposureFactor::evaluate(const Account& account, const Contex
     }
     bool found = false;
     bool passwords = false;
+    std::optional<Date> latest;
     for (const auto& e : account.evidence()) {
         if (const auto* b = dynamic_cast<const BreachEvidence*>(e.get())) {
             found = true;
             if (b->exposedPasswords()) passwords = true;
+            if (b->date() && (!latest || *latest < *b->date())) latest = b->date();
         }
     }
+    const std::string inYear = latest ? " in " + std::to_string(latest->year()) : "";
     if (passwords) {
-        return result(config().value(table, "with_passwords"), "Checked: a known breach of this service exposed passwords.");
+        return result(config().value(table, "with_passwords"),
+                      "Checked: a breach of this service" + inYear + " exposed passwords.");
     }
     if (found) {
         return result(config().value(table, "without_passwords"),
-                      "Checked: a known breach of this service exposed personal data but not passwords.");
+                      "Checked: a breach of this service" + inYear + " exposed personal data but not passwords.");
     }
     return result(config().value(table, "checked_none"), "Checked: no known breach for this service.");
 }

@@ -1,0 +1,91 @@
+{
+  "_note": "SYNTHETIC. Invented senders on .example domains and invented people; real company names appear only as service senders. This corpus explains how v0.1 and v0.2 can count the same mailbox differently. It is not, and cannot be, evidence of why any real inbox count changed.",
+  "identifier": "alex.example@inbox.lv",
+  "categories": [
+    {
+      "id": 1,
+      "label": "One unknown domain, several display names",
+      "explanation": "v0.1 keyed unknown senders by display name, so one shop counted once per name; v0.2 keys them by registrable domain.",
+      "expect": {"v01": 3, "v02": 1},
+      "messages": [
+        {"from": "Nordwind Shop <no-reply@nordwind-shop.example>", "subject": "Confirm your account"},
+        {"from": "Nordwind Orders <orders@nordwind-shop.example>", "subject": "Your account: order shipped"},
+        {"from": "Nordwind Support <help@mail.nordwind-shop.example>", "subject": "Reset your password"}
+      ]
+    },
+    {
+      "id": 2,
+      "label": "Free-mail people with account words",
+      "explanation": "v0.1 counted any person whose subject had an account word; v0.2 never turns a free-mail sender into an account (counted in ignored_personal).",
+      "expect": {"v01": 3, "v02": 0},
+      "messages": [
+        {"from": "Anna Berzina <anna.berzina.example@gmail.com>", "subject": "Photos from the trip - my account of it"},
+        {"from": "Peteris K <peteris.example@inbox.lv>", "subject": "Wifi password for the flat"},
+        {"from": "Maria Lopez <maria.example@yahoo.com>", "subject": "Welcome to Riga!"}
+      ]
+    },
+    {
+      "id": 3,
+      "label": "Self-sent mail",
+      "explanation": "v0.1 counted notes the user mailed to themselves; v0.2 drops self-sent items before sanitising (dropped_self_sent, live scans only).",
+      "expect": {"v01": 2, "v02": 0},
+      "messages": [
+        {"from": "Alex <alex.example@inbox.lv>", "subject": "Passwords backup"},
+        {"from": "Alex Example <ALEX.EXAMPLE@inbox.lv>", "subject": "Account numbers for tax"}
+      ]
+    },
+    {
+      "id": 4,
+      "label": "Brand alias domains",
+      "explanation": "v0.1 matched brands only where a regex hit the From header; alias domains without the brand word became separate unknown accounts. v0.2 merges curated catalog aliases (merged_duplicates).",
+      "expect": {"v01": 4, "v02": 2},
+      "messages": [
+        {"from": "Apple <no_reply@email.apple.com>", "subject": "Your receipt from Apple"},
+        {"from": "<no-reply@appleid.com>", "subject": "Your Apple ID was used to sign in"},
+        {"from": "Google <no-reply@accounts.google.com>", "subject": "Security alert"},
+        {"from": "<no-reply@youtube.com>", "subject": "Welcome to YouTube Premium"}
+      ]
+    },
+    {
+      "id": 5,
+      "label": "Ambiguous names matched strictly",
+      "explanation": "v0.1 regexes such as steam, \\bbolt\\b and \\bsignal\\b matched inside unrelated names; v0.2 requires the whole display name to equal an ambiguous name (exact_names).",
+      "expect": {"v01": 3, "v02": 0},
+      "messages": [
+        {"from": "Steam Valley Farm <hello@steamvalley.example>", "subject": "Spring newsletter"},
+        {"from": "Bolt Bikes Riga <shop@boltbikes.example>", "subject": "Summer sale starts now"},
+        {"from": "Signal Hill Dental <info@signalhill.example>", "subject": "Appointment reminder"}
+      ]
+    },
+    {
+      "id": 6,
+      "label": "Re:/Fwd: subjects discarded",
+      "explanation": "v0.1 read account words in replies and forwards; v0.2 discards conversation subjects, so these senders have no account signal (ignored_unmatched).",
+      "expect": {"v01": 2, "v02": 0},
+      "messages": [
+        {"from": "Laura <laura@studio-lumen.example>", "subject": "Re: your account of the workshop"},
+        {"from": "Mark Ozols <mark@ozols-build.example>", "subject": "Fwd: Password for the site office"}
+      ]
+    },
+    {
+      "id": 7,
+      "label": "A year alone in a subject",
+      "explanation": "A year is not a code (has_code stays false in v0.2); the count is unchanged, only the evidence strength differs. Shown to rule it out as a cause.",
+      "expect": {"v01": 1, "v02": 1},
+      "messages": [
+        {"from": "Kino Rio <tickets@kinorio.example>", "subject": "Account summary 2026"},
+        {"from": "Riga Marathon <info@rigamarathon.example>", "subject": "Spring 2026 programme"}
+      ]
+    },
+    {
+      "id": 8,
+      "label": "Unknown senders without account signals",
+      "explanation": "Neither version counts these; v0.2 now reports them in ignored_unmatched instead of skipping silently.",
+      "expect": {"v01": 0, "v02": 0},
+      "messages": [
+        {"from": "Lumen Gallery <news@lumen-gallery.example>", "subject": "New exhibition opens Friday"},
+        {"from": "Baltic Tea House <hello@baltictea.example>", "subject": "Our winter blends are here"}
+      ]
+    }
+  ]
+}
