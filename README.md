@@ -2,6 +2,18 @@
 
 **Leave your identifier. Not your security.**
 
+## Project Author & Maintainer
+
+**Upeka Rathnayaka**  
+BSc Information Systems — Riga Nordic University
+
+- GitHub: [@UpekaR](https://github.com/UpekaR)
+- Academic project: System and Object-Oriented Programming
+
+### Development Acknowledgements
+
+MoveOut was developed under my direction, with AI-assisted planning, implementation, testing and documentation using Claude and ChatGPT.
+
 Before you lose an email address or a phone number (when you graduate, leave a job, close an account or change
 number), MoveOut finds the services that still send login and reset codes to it, scores each one by account-takeover
 risk with an explainable C++ engine, and tracks the migration until the risky dependencies are dealt with. It runs on
@@ -14,8 +26,7 @@ your own computer, analyses only sanitised message headers, and never claims to 
 People change identifiers all the time, but their accounts do not follow automatically. Banks, shops, social networks
 and work tools keep sending password resets and one-time codes to the old address or number. Phone carriers reassign
 disconnected numbers to new customers, and some providers and institutions delete addresses and may later reissue
-them. Whoever receives those codes next can take over the accounts. Researchers at Princeton (Lee and Narayanan,
-2021) showed that recycled phone numbers expose previous owners to exactly this kind of takeover. The usual advice,
+them. Whoever receives those codes next can take over the accounts. Researchers at Princeton (Lee and Narayanan, 2021) showed that recycled phone numbers expose previous owners to exactly this kind of takeover. The usual advice,
 "update your contact details everywhere", fails because nobody has a list of "everywhere".
 
 ## What MoveOut does
@@ -43,12 +54,12 @@ them. Whoever receives those codes next can take over the accounts. Researchers 
 
 All images show synthetic demo data for the invented person Alex Demo; no live scan was captured.
 
-| | |
-|---|---|
+|                                                                                              |                                                                           |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | ![Expanded account card with the six factor bars](docs/screenshots/account-card-factors.png) | ![Phone demo with 32 potential accounts](docs/screenshots/phone-demo.png) |
-| Expanded account: six factors, explanations, guidance | Phone demo (43 invented texts) |
-| ![HTML report page](docs/screenshots/report-html.png) | ![Report printed to PDF, page 2](docs/screenshots/report-pdf-page.png) |
-| HTML report | The same report printed to PDF (A4) |
+| Expanded account: six factors, explanations, guidance                                        | Phone demo (43 invented texts)                                            |
+| ![HTML report page](docs/screenshots/report-html.png)                                        | ![Report printed to PDF, page 2](docs/screenshots/report-pdf-page.png)    |
+| HTML report                                                                                  | The same report printed to PDF (A4)                                       |
 
 ## Architecture
 
@@ -94,39 +105,39 @@ request on stdin and writes one JSON response on stdout. It never touches the ne
 Class diagram: [docs/uml.md](docs/uml.md). Every concept with line references: [docs/oop-mapping.md](docs/oop-mapping.md)
 (checked automatically by `tests/test_docs.py`). Paths are relative to `engine/`.
 
-| Concept | Where (file:line — name) |
-|---|---|
-| Classes and objects | `include/moveout/account.hpp:25 — Account` |
-| Encapsulation | `src/account.cpp:73 — Account::addEvidence` |
-| Inheritance | `include/moveout/html_report.hpp:9 — HtmlReport : ReportGenerator` |
-| Abstraction | `include/moveout/risk_factor.hpp:36 — RiskFactor::evaluate` |
-| Polymorphism | `src/risk_engine.cpp:26 — RiskFactor::evaluate` |
-| Constructors and destructors | `src/engine_session.cpp:11 — EngineSession::~EngineSession` |
-| Overloading | `include/moveout/service_catalog.hpp:18 — ServiceCatalog::match` |
-| Overriding | `include/moveout/recency_factor.hpp:12 — RecencyFactor::evaluate ... override` |
-| Exception handling | `src/report_factory.cpp:14 — ValidationError` |
+| Concept                      | Where (file:line — name)                                                       |
+| ---------------------------- | ------------------------------------------------------------------------------ |
+| Classes and objects          | `include/moveout/account.hpp:25 — Account`                                     |
+| Encapsulation                | `src/account.cpp:73 — Account::addEvidence`                                    |
+| Inheritance                  | `include/moveout/html_report.hpp:9 — HtmlReport : ReportGenerator`             |
+| Abstraction                  | `include/moveout/risk_factor.hpp:36 — RiskFactor::evaluate`                    |
+| Polymorphism                 | `src/risk_engine.cpp:26 — RiskFactor::evaluate`                                |
+| Constructors and destructors | `src/engine_session.cpp:11 — EngineSession::~EngineSession`                    |
+| Overloading                  | `include/moveout/service_catalog.hpp:18 — ServiceCatalog::match`               |
+| Overriding                   | `include/moveout/recency_factor.hpp:12 — RecencyFactor::evaluate ... override` |
+| Exception handling           | `src/report_factory.cpp:14 — ValidationError`                                  |
 
 ## Risk scoring
 
 **Heuristic prototype, not a validated risk model.** Values are integer hundredths; weights sum to 100.
 
-| Factor | Weight | Values (0–100) |
-|---|---:|---|
-| Recovery dependency | 30 | user confirmed 100 · codes or resets seen 90 · only newsletters 20 · unknown 50 |
-| Sensitivity | 25 | email and cloud, bank, identity 100 · payments 90 · messaging, work tools 70 · social 60 · shopping, travel, games 40 · unknown 50 |
-| Financial impact | 20 | bank, payments 100 · shopping 50 · travel 40 · others 20 · unknown 50 |
-| Breach exposure | 10 | breach with passwords 100 · without 60 · checked, none 0 · not checked 30 |
-| Recency | 10 | ≤ 90 days 100 · ≤ 365 days 60 · older 30 · undated 50 |
-| Uncertainty | 5 | not in the catalog or only weak evidence 100 · otherwise 0 |
+| Factor              | Weight | Values (0–100)                                                                                                                     |
+| ------------------- | -----: | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Recovery dependency |     30 | user confirmed 100 · codes or resets seen 90 · only newsletters 20 · unknown 50                                                    |
+| Sensitivity         |     25 | email and cloud, bank, identity 100 · payments 90 · messaging, work tools 70 · social 60 · shopping, travel, games 40 · unknown 50 |
+| Financial impact    |     20 | bank, payments 100 · shopping 50 · travel 40 · others 20 · unknown 50                                                              |
+| Breach exposure     |     10 | breach with passwords 100 · without 60 · checked, none 0 · not checked 30                                                          |
+| Recency             |     10 | ≤ 90 days 100 · ≤ 365 days 60 · older 30 · undated 50                                                                              |
+| Uncertainty         |      5 | not in the catalog or only weak evidence 100 · otherwise 0                                                                         |
 
 `score = (Σ weight × value + 50) / 100` (integer division, round half up). Levels: Critical ≥ 70, High 50–69,
 Medium 30–49, Low < 30. Golden examples (tested in C++ and through the API):
 
-| Case | Score |
-|---|---|
+| Case                                             | Score           |
+| ------------------------------------------------ | --------------- |
 | Revolut, a code email last week, no breach check | **85 critical** |
-| Unknown "NovaPay", one code SMS | **68 high** |
-| Spotify, one welcome email two years ago | **35 medium** |
+| Unknown "NovaPay", one code SMS                  | **68 high**     |
+| Spotify, one welcome email two years ago         | **35 medium**   |
 
 **Unknown raises risk:** an account MoveOut cannot classify is scored as "could matter", which is why many unknown
 services are High, and why nothing drops below Medium until a breach check has run. Migration status never changes the
@@ -149,13 +160,13 @@ score. Details: [docs/risk-model.md](docs/risk-model.md).
 
 ### Verification status
 
-| Integration | Status |
-|---|---|
-| Real OTP delivery over SMTP | Not tested end to end (tests replace the send function) |
-| Live HIBP breach lookup with a real API key | Not tested (mocked only) |
-| Outlook.com IMAP with an app password | Unverified (Microsoft may refuse app passwords) |
-| Live iCloud IMAP scan | Tested manually by the author (911 messages scanned, 42 potential accounts) |
-| Everything else (engine, sanitiser, API, demo, reports, wording, isolation) | Automated tests, see [Testing](#testing) |
+| Integration                                                                 | Status                                                                      |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Real OTP delivery over SMTP                                                 | Not tested end to end (tests replace the send function)                     |
+| Live HIBP breach lookup with a real API key                                 | Not tested (mocked only)                                                    |
+| Outlook.com IMAP with an app password                                       | Unverified (Microsoft may refuse app passwords)                             |
+| Live iCloud IMAP scan                                                       | Tested manually by the author (911 messages scanned, 42 potential accounts) |
+| Everything else (engine, sanitiser, API, demo, reports, wording, isolation) | Automated tests, see [Testing](#testing)                                    |
 
 Full review: [docs/security.md](docs/security.md).
 
@@ -188,22 +199,22 @@ Step-by-step guide and troubleshooting: [docs/windows-setup.md](docs/windows-set
 
 ## Testing
 
-| What | Command |
-|---|---|
-| C++ unit tests (self-written runner) | `build\moveout_tests.exe` |
-| Python tests (FastAPI TestClient, fakes for SMTP, IMAP and HIBP, the real engine) | `python -m pytest -q` |
-| Print check: both demo reports to PDF with Edge headless; every account, explanation, method line and the disclaimer must be in the PDF | `python tools\check_print.py` |
-| Repository privacy check (your address as a parameter; prints names and hashes only) | `powershell -ExecutionPolicy Bypass -File tools\check_repo_privacy.ps1 -Address you@example.com` |
+| What                                                                                                                                    | Command                                                                                          |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| C++ unit tests (self-written runner)                                                                                                    | `build\moveout_tests.exe`                                                                        |
+| Python tests (FastAPI TestClient, fakes for SMTP, IMAP and HIBP, the real engine)                                                       | `python -m pytest -q`                                                                            |
+| Print check: both demo reports to PDF with Edge headless; every account, explanation, method line and the disclaimer must be in the PDF | `python tools\check_print.py`                                                                    |
+| Repository privacy check (your address as a parameter; prints names and hashes only)                                                    | `powershell -ExecutionPolicy Bypass -File tools\check_repo_privacy.ps1 -Address you@example.com` |
 
 ### Test results (10 Dec 2026)
 
 Final run from a clean clone of commit `8aa45a9` in a temporary folder, with a fresh venv (Windows 11, g++ 14.2, Python 3.11.9); `tools\start_demo.ps1` was also started there (`demo_default: true`, email demo 37 accounts):
 
-| Suite | Result |
-|---|---|
-| `engine\build.bat` | 0 warnings (`-Wall -Wextra`) |
-| `build\moveout_tests.exe` | 108 tests, 2069 checks, 0 failures |
-| `python -m pytest -q` | 347 passed, 1 warning (Starlette/httpx deprecation) |
+| Suite                         | Result                                                              |
+| ----------------------------- | ------------------------------------------------------------------- |
+| `engine\build.bat`            | 0 warnings (`-Wall -Wextra`)                                        |
+| `build\moveout_tests.exe`     | 108 tests, 2069 checks, 0 failures                                  |
+| `python -m pytest -q`         | 347 passed, 1 warning (Starlette/httpx deprecation)                 |
 | `python tools\check_print.py` | PASSED: email demo 25 pages, phone demo 22 pages, 0 strings missing |
 
 ## Project structure
