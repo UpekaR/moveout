@@ -197,7 +197,7 @@ Step-by-step guide and troubleshooting: [docs/windows-setup.md](docs/windows-set
 
 ### Test results (10 Dec 2026)
 
-Final run from a clean clone (Windows 11, g++ 14.2, Python 3.11.9):
+Final run from a clean clone of commit `8aa45a9` in a temporary folder, with a fresh venv (Windows 11, g++ 14.2, Python 3.11.9); `tools\start_demo.ps1` was also started there (`demo_default: true`, email demo 37 accounts):
 
 | Suite | Result |
 |---|---|

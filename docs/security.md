@@ -111,7 +111,7 @@ default report filenames.
 | Outlook.com IMAP with an app password | Unverified | Microsoft may no longer accept app passwords over IMAP; the UI says so. |
 | Gmail, Yahoo and inbox.lv IMAP | Not tested live | Allowlisted hosts; behaviour covered with a fake IMAP server. |
 | Live iCloud IMAP scan | Tested manually | Run by the author before Phase 5: 911 messages scanned, 904 analysed, 42 potential accounts. |
-| Offline demo, engine, sanitiser, API, reports, wording, isolation | Automated tests | 108 C++ tests (2,069 checks) and 347 pytest tests, all passing on 10 Dec 2026; see the README for the final numbers. |
+| Offline demo, engine, sanitiser, API, reports, wording, isolation | Automated tests | 108 C++ tests (2,069 checks) and 347 pytest tests, all passing on 10 Dec 2026, confirmed from a clean clone; see the README. |
 | HTML report printed to PDF | Automated print check + visual check | `tools/check_print.py` (Edge headless + pypdf) and page images inspected; see README. |
 
 ## 7. Known limitations
